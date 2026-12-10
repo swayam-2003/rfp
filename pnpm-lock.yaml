@@ -85,6 +85,9 @@ importers:
       mammoth:
         specifier: ^1.8.0
         version: 1.13.0
+      multer:
+        specifier: ^2.5.0
+        version: 2.5.0
       passport:
         specifier: ^0.7.0
         version: 0.7.0

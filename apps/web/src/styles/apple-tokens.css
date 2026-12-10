@@ -1,0 +1,117 @@
+/*
+ * Design tokens — HSL colors and rem sizing only (no hex/px literals).
+ * Components should reference these vars or Tailwind theme aliases.
+ */
+:root {
+  --brand-primary: hsl(262 89% 67%);
+  --brand-primary-focus: hsl(262 89% 58%);
+  --apple-primary: var(--brand-primary);
+  --apple-primary-focus: var(--brand-primary-focus);
+  --apple-primary-on-dark: hsl(262 89% 72%);
+
+  --apple-ink: hsl(240 4% 11%);
+  --apple-body: var(--apple-ink);
+  --apple-body-on-dark: hsl(0 0% 100%);
+  --apple-body-muted: hsl(0 0% 80%);
+  --apple-ink-muted-80: hsl(0 0% 20%);
+  --apple-ink-muted-48: hsl(0 0% 48%);
+  --apple-divider-soft: hsl(0 0% 94%);
+  --apple-hairline: hsl(0 0% 88%);
+  --apple-canvas: hsl(0 0% 100%);
+  --apple-canvas-parchment: hsl(240 7% 97%);
+  --apple-surface-pearl: hsl(240 20% 99%);
+  --apple-surface-tile-1: hsl(240 2% 15%);
+  --apple-surface-black: hsl(0 0% 0%);
+  --apple-on-primary: hsl(0 0% 100%);
+  --apple-on-dark: hsl(0 0% 100%);
+
+  --accent-sun: hsl(38 92% 50%);
+  --destructive: hsl(4 76% 40%);
+  --destructive-foreground: hsl(0 0% 100%);
+
+  --font-display: 'SF Pro Display', 'SF Pro';
+  --font-text: 'SF Pro Text', 'SF Pro';
+
+  --radius-xs: 0.3125rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.6875rem;
+  --radius-lg: 1.125rem;
+  --radius-pill: 62.5rem;
+
+  --spacing-xs: 0.5rem;
+  --spacing-sm: 0.75rem;
+  --spacing-md: 1.0625rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --font-size-caption: 0.5625rem;
+  --font-size-micro: 0.625rem;
+
+  --app-header-h: 4rem;
+  --sidebar-width: 15.5rem;
+  --sidebar-drawer-width: 15.5rem;
+  --sidebar-collapsed-width: 6rem;
+  --sidebar-expanded-width: 17rem;
+  --content-max-width: 90rem;
+  --breakpoint-md: 48rem;
+
+  --header-background: var(--apple-canvas);
+  --header-foreground: var(--apple-ink);
+  --header-border: var(--apple-hairline);
+
+  --background: var(--apple-canvas-parchment);
+  --foreground: var(--apple-ink);
+  --muted: var(--apple-canvas-parchment);
+  --primary-channels: 262 89% 67%;
+  --card: var(--apple-canvas);
+  --border-channels: 0 0% 88%;
+  --muted-foreground: var(--apple-ink-muted-48);
+  --ring: var(--apple-primary-focus);
+
+  --sidebar-background: var(--apple-canvas);
+  --sidebar-foreground: var(--apple-ink-muted-80);
+  --sidebar-border: var(--apple-hairline);
+  --sidebar-accent: color-mix(in srgb, var(--apple-primary) 12%, var(--apple-canvas));
+  --sidebar-accent-foreground: var(--apple-primary);
+
+  --fab-blob-from: color-mix(in srgb, var(--brand-primary) 72%, var(--apple-on-primary));
+  --fab-blob-to: var(--brand-primary);
+
+  --shadow-sm: 0 0.0625rem 0.125rem hsl(0 0% 0% / 0.08);
+  --shadow-md: 0 0.125rem 0.5rem hsl(0 0% 0% / 0.06);
+  --shadow-handle: 0 0.125rem 0.375rem hsl(0 0% 0% / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --apple-ink: hsl(240 7% 97%);
+  --apple-body: var(--apple-ink);
+  --apple-ink-muted-80: hsl(240 4% 83%);
+  --apple-ink-muted-48: hsl(240 2% 61%);
+  --apple-body-muted: hsl(240 2% 39%);
+  --apple-divider-soft: hsl(240 3% 17%);
+  --apple-hairline: hsl(240 2% 22%);
+  --apple-canvas: hsl(240 4% 11%);
+  --apple-canvas-parchment: hsl(240 10% 4%);
+  --apple-surface-pearl: hsl(240 3% 17%);
+
+  --header-background: var(--apple-canvas);
+  --header-foreground: var(--apple-ink);
+  --header-border: var(--apple-hairline);
+
+  --background: var(--apple-canvas-parchment);
+  --foreground: var(--apple-ink);
+  --muted: var(--apple-surface-pearl);
+  --card: var(--apple-canvas);
+  --muted-foreground: var(--apple-ink-muted-48);
+  --ring: var(--apple-primary-on-dark);
+
+  --sidebar-background: var(--apple-canvas);
+  --sidebar-foreground: var(--apple-ink-muted-80);
+  --sidebar-border: var(--apple-hairline);
+  --sidebar-accent: color-mix(in srgb, var(--apple-primary) 20%, var(--apple-canvas));
+  --sidebar-accent-foreground: var(--apple-primary-on-dark);
+
+  --fab-blob-from: color-mix(in srgb, var(--brand-primary) 48%, var(--apple-canvas));
+  --fab-blob-to: var(--brand-primary);
+}

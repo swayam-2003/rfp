@@ -1,16 +1,12 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Bell,
-  Bot,
   BookOpen,
-  FileSearch,
+  CircleHelp,
+  Crown,
   FileStack,
-  FolderTree,
-  Kanban,
-  LayoutDashboard,
-  Search,
+  Home,
+  ScrollText,
   Settings,
-  Star,
   Users,
 } from 'lucide-react'
 
@@ -22,35 +18,14 @@ export type NavItem = {
   children?: { title: string; href: string }[]
 }
 
+/** Same primary nav as classic XpediOo RFP Studio (`Sidebar.jsx`). */
 export const mainNav: NavItem[] = [
-  { title: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { title: 'Category Hub', shortTitle: 'Category', href: '/categories', icon: FolderTree },
-  {
-    title: 'RFPs',
-    shortTitle: 'RFPs',
-    href: '/rfps',
-    icon: FileStack,
-    children: [
-      { title: 'All RFPs', href: '/rfps' },
-      { title: 'Local library', href: '/rfps/library' },
-      { title: 'Upload', href: '/rfps/upload' },
-    ],
-  },
-  { title: 'Knowledge Hub', shortTitle: 'Knowledge', href: '/knowledge', icon: BookOpen },
-  { title: 'Documents', href: '/documents', icon: FileSearch },
-  { title: 'Search', href: '/search', icon: Search },
-  { title: 'Assistant', shortTitle: 'Chat', href: '/assistant', icon: Bot },
-  { title: 'Pipeline', href: '/pipeline', icon: Kanban },
+  { title: 'Home', href: '/', icon: Home },
+  { title: 'All RFPs', shortTitle: 'RFPs', href: '/rfps', icon: FileStack },
+  { title: 'Knowledge hub', shortTitle: 'Knowledge', href: '/knowledge', icon: BookOpen },
   { title: 'Assignments', shortTitle: 'Assign', href: '/assignments', icon: Users },
-  { title: 'Reviews', href: '/reviews', icon: Star },
-  {
-    title: 'Settings',
-    href: '/settings',
-    icon: Settings,
-    children: [
-      { title: 'General', href: '/settings' },
-      { title: 'AI & models', href: '/settings/ai' },
-    ],
-  },
-  { title: 'Notifications', shortTitle: 'Alerts', href: '/notifications', icon: Bell },
+  { title: 'Help', href: '/help', icon: CircleHelp },
+  { title: 'Leadership', href: '/leadership', icon: Crown },
+  { title: 'Settings', href: '/settings', icon: Settings },
+  { title: 'Audit trail', shortTitle: 'Audit', href: '/audit', icon: ScrollText },
 ]

@@ -1,29 +1,47 @@
+import { Link } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 
-const reviews = [
-  { title: 'Technical approach', status: 'Awaiting SME', rfp: 'rfp-1038' },
-  { title: 'Management volume', status: 'In review', rfp: 'rfp-1042' },
-]
+type ModuleReview = {
+  id: string
+  rfpId?: string
+  module?: string
+  status?: string
+  reviewerId?: string
+}
 
 export function ReviewsPage() {
+  const { data: reviews = [] } = useLiveDocumentCollection<ModuleReview>('reviews')
+
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Reviews" description="Quality gates before submission." />
-      <div className="grid gap-4 md:grid-cols-2">
-        {reviews.map((review) => (
-          <Card key={review.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-lg">{review.title}</CardTitle>
-              <Badge variant="outline">{review.status}</Badge>
+    <div className="mx-auto max-w-6xl space-y-4">
+      <PageHeader
+        title="Module reviews"
+        description="Peer review packages for authored RFP modules."
+      />
+      {reviews.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No module reviews in your workspace yet.</p>
+      ) : (
+        reviews.map((review) => (
+          <Card key={review.id}>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">{review.module ?? review.id}</CardTitle>
+              <Badge>{review.status ?? 'sent'}</Badge>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Linked to {review.rfp}
+              {review.rfpId ? (
+                <Link className="text-primary" to={`/rfps/${review.rfpId}/workspace/review`}>
+                  Open RFP workspace
+                </Link>
+              ) : (
+                'No linked RFP'
+              )}
             </CardContent>
           </Card>
-        ))}
-      </div>
+        ))
+      )}
     </div>
   )
 }

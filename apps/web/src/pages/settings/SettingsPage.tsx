@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { WorkspaceBackupPanel } from '@/features/settings/WorkspaceBackupPanel'
 
 export function SettingsPage() {
   const { fabVisible, setFabVisibleState, showFabAndOpen } = useAssistant()
@@ -47,12 +48,23 @@ export function SettingsPage() {
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="domains">Domains</TabsTrigger>
           <TabsTrigger value="frameworks">Frameworks</TabsTrigger>
+          <TabsTrigger value="backup">Backup</TabsTrigger>
           <TabsTrigger value="ai" className="cursor-pointer" asChild>
             <Link to="/settings/ai" className="inline-flex items-center justify-center">
               AI & models
             </Link>
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="backup">
+          <Card>
+            <CardHeader>
+              <CardTitle>Workspace backup</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <WorkspaceBackupPanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
         {(['organization', 'users', 'domains', 'frameworks'] as const).map((tab) => (
           <TabsContent key={tab} value={tab}>
             <Card>

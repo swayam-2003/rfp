@@ -20,7 +20,7 @@ import { useApiQuery } from '@/hooks/use-api-query'
 import { apiRequest, type ApiError } from '@/lib/api-client'
 import { getErrorMessage } from '@/lib/api-error'
 
-type AiProvider = 'fake' | 'anthropic' | 'gemini'
+type AiProvider = 'fake' | 'anthropic' | 'gemini' | 'openrouter'
 
 type UserAiPublic = {
   provider: AiProvider
@@ -33,6 +33,7 @@ const PROVIDER_LABEL: Record<AiProvider, string> = {
   fake: 'Demo (no external API)',
   anthropic: 'Anthropic Claude',
   gemini: 'Google Gemini',
+  openrouter: 'OpenRouter',
 }
 
 export function SettingsAiPage() {

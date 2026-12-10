@@ -1,4 +1,4 @@
-import { Bell, Menu } from 'lucide-react'
+import { Bell, CircleHelp, Menu, Plus, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +12,7 @@ import {
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { GlobalSearchTrigger } from '@/features/search/GlobalSearchDialog'
 import { useAuth } from '@/context/auth-context'
+import { useAssistant } from '@/context/assistant-context'
 import { useSearchDialog } from '@/context/search-dialog-context'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +29,7 @@ export function Header({
 }: HeaderProps) {
   const { user, logout } = useAuth()
   const { openSearch } = useSearchDialog()
+  const { showFabAndOpen } = useAssistant()
 
   return (
     <header
@@ -85,6 +87,43 @@ export function Header({
 
         <div className="flex shrink-0 items-center justify-end gap-1 md:gap-2">
           {compact ? <GlobalSearchTrigger onOpen={openSearch} /> : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="cursor-pointer gap-1.5"
+            asChild
+          >
+            <Link to="/help" title="Help: how the workspace works">
+              <CircleHelp className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="hidden md:inline">Help</span>
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            id="askBtn"
+            data-tour="ask-btn"
+            className="cursor-pointer gap-1.5"
+            onClick={() => showFabAndOpen()}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="hidden sm:inline">Ask XpediOo</span>
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            id="newBtn"
+            className="cursor-pointer gap-1.5"
+            asChild
+          >
+            <Link to="/#home-ingest">
+              <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="hidden sm:inline">New RFP</span>
+            </Link>
+          </Button>
           <ThemeToggle />
           <Button
             asChild

@@ -11,48 +11,40 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { useApiQuery } from '@/hooks/use-api-query'
-import { labelForStage } from '@/lib/pipeline-stages'
-
-type RfpRow = {
-  id: string
-  title: string
-  clientName: string
-  stage: string
-  categoryId: string
-}
-
-type PaginatedRfps = {
-  items: RfpRow[]
-  page: number
-  pageSize: number
-  total: number
-}
+import { PipelineKanban } from '@/features/pipeline/PipelineKanban'
+import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
+import type { WorkspaceRfp } from '@/lib/workspace/rfp-types'
 
 export function RfpsListPage() {
-  const { data, isLoading } = useApiQuery<PaginatedRfps>(['rfps'], '/rfps')
-
-  const rfps = data?.items ?? []
+  const {
+    data: rfps = [],
+    isLoading,
+    refetch: refetchRfps,
+  } = useLiveDocumentCollection<WorkspaceRfp>('rfps')
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
-        title="RFPs"
-        description="All active and archived requests."
+        title="All RFPs"
+        description="All opportunities in your RFP workspace."
         actions={
           <Button asChild>
-            <Link to="/rfps/upload">Upload</Link>
+            <Link to="/">New RFP</Link>
           </Button>
         }
       />
-      <div className="rounded-lg border border-border bg-card">
+      {!isLoading && rfps.length === 0 ? (
+        <PipelineKanban rfps={rfps} onUpdated={() => void refetchRfps()} className="mb-6" />
+      ) : null}
+
+      <div className="rounded-lg border border-border bg-card" data-tour="rfp-list">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Title</TableHead>
-              <TableHead>Client</TableHead>
+              <TableHead>Buyer</TableHead>
               <TableHead>Stage</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">Open</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -60,27 +52,27 @@ export function RfpsListPage() {
               Array.from({ length: 3 }).map((_, i) => (
                 <TableRow key={i}>
                   <TableCell colSpan={4}>
-                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-4 w-full" />
                   </TableCell>
                 </TableRow>
               ))}
             {!isLoading && rfps.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  No RFPs yet. Upload one to get started.
+                <TableCell colSpan={4} className="text-muted-foreground">
+                  No RFPs yet. Use Home to drop a file or try the sample.
                 </TableCell>
               </TableRow>
             )}
             {rfps.map((rfp) => (
               <TableRow key={rfp.id}>
-                <TableCell className="font-medium">{rfp.title}</TableCell>
-                <TableCell>{rfp.clientName}</TableCell>
+                <TableCell className="font-medium">{rfp.title ?? 'Untitled'}</TableCell>
+                <TableCell>{rfp.buyer ?? '—'}</TableCell>
                 <TableCell>
-                  <Badge variant="outline">{labelForStage(rfp.stage)}</Badge>
+                  <Badge variant="outline">{rfp.stage ?? 'Qualify'}</Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button asChild variant="link" size="sm">
-                    <Link to={`/rfps/${rfp.id}`}>Open</Link>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={`/rfps/${rfp.id}/workspace`}>Workspace</Link>
                   </Button>
                 </TableCell>
               </TableRow>

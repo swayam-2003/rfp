@@ -2,6 +2,7 @@ import { Pin, PinOff, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { SidebarMenuSearch } from '@/components/layout/SidebarMenuSearch'
+import { RecentRfpsSidebar } from '@/components/layout/RecentRfpsSidebar'
 import { mainNav, type NavItem } from '@/config/navigation'
 import { Button } from '@/components/ui/button'
 import { useSearchDialog } from '@/context/search-dialog-context'
@@ -142,6 +143,7 @@ export function Sidebar({
               pathname={pathname}
             />
           )}
+          {drawerOpen ? <RecentRfpsSidebar onNavigate={onNavigate} /> : null}
         </nav>
       </div>
     </aside>

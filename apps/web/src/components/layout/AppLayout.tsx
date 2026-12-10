@@ -1,5 +1,7 @@
 import { Outlet } from 'react-router'
+import { useAssistantShortcut } from '@/hooks/useAssistantShortcut'
 import { useSearchShortcut } from '@/hooks/useSearchShortcut'
+import { ScreenTourProvider } from '@/context/screen-tour-context'
 import { AssistantProvider } from '@/context/assistant-context'
 import { SearchDialogProvider } from '@/context/search-dialog-context'
 import { AssistantRoot } from '@/components/assistant/AssistantRoot'
@@ -8,6 +10,7 @@ import { DashboardChrome } from '@/layouts/DashboardChrome'
 
 function AppChrome() {
   useSearchShortcut()
+  useAssistantShortcut()
   return (
     <>
       <DashboardChrome>
@@ -21,10 +24,12 @@ function AppChrome() {
 
 export function AppLayout() {
   return (
-    <SearchDialogProvider>
-      <AssistantProvider>
-        <AppChrome />
-      </AssistantProvider>
-    </SearchDialogProvider>
+    <ScreenTourProvider>
+      <SearchDialogProvider>
+        <AssistantProvider>
+          <AppChrome />
+        </AssistantProvider>
+      </SearchDialogProvider>
+    </ScreenTourProvider>
   )
 }

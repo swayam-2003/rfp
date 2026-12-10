@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { slugify } from '../src/common/utils/slugify';
+import { seedWorkspaceFromLibrary } from './seed-workspace-from-library';
 
 const prisma = new PrismaClient();
 
@@ -74,6 +75,8 @@ async function main() {
       update: {},
     });
   }
+
+  await seedWorkspaceFromLibrary(prisma, org.id, admin.id);
 
   console.log('Seed complete:', {
     organizationId: org.id,

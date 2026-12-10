@@ -92,6 +92,19 @@ export function deleteThread(id: string) {
   }
 }
 
+export function updateMessageContent(threadId: string, messageId: string, content: string) {
+  const threads = readThreads()
+  const idx = threads.findIndex((t) => t.id === threadId)
+  if (idx < 0) return
+  const thread = threads[idx]!
+  const message = thread.messages.find((m) => m.id === messageId)
+  if (!message) return
+  message.content = content
+  thread.updatedAt = new Date().toISOString()
+  threads[idx] = thread
+  writeThreads(threads)
+}
+
 export function appendMessage(threadId: string, message: AssistantMessage) {
   const threads = readThreads()
   const idx = threads.findIndex((t) => t.id === threadId)

@@ -1,1 +1,1 @@
-export const ASSISTANT_NAME = 'Victor'
+export const ASSISTANT_NAME = 'XpediOo'

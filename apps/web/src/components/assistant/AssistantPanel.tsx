@@ -11,7 +11,13 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useLocation } from 'react-router'
 import { useAssistant } from '@/context/assistant-context'
+import { tourKeyFromPath, useOptionalScreenTour } from '@/context/screen-tour-context'
+import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
+import type { WorkspaceRequirement, WorkspaceRfp } from '@/lib/workspace/rfp-types'
+import { xpediOoContextLine } from '@/lib/xpedioo-context-line'
+import { toast } from '@/components/ui/toast'
 import { ASSISTANT_NAME } from '@/lib/assistant-brand'
 import {
   computePanelPlacement,
@@ -54,8 +60,37 @@ export function AssistantPanel({
     selectThread,
     removeThread,
     sendMessage,
+    askXpediOo,
     thinking,
+    selectedRequirementId,
   } = useAssistant()
+  const screenTour = useOptionalScreenTour()
+  const { pathname } = useLocation()
+  const screenKey = tourKeyFromPath(pathname)
+  const { data: rfps = [] } = useLiveDocumentCollection<WorkspaceRfp>('rfps')
+  const workspaceRfpId = pathname.match(/\/rfps\/([^/]+)/)?.[1]
+  const workspaceRfp = workspaceRfpId
+    ? rfps.find((row) => row.id === workspaceRfpId)
+    : undefined
+  const reqPath = workspaceRfpId ? `rfps/${workspaceRfpId}/reqs` : ''
+  const { data: requirements = [] } =
+    useLiveDocumentCollection<WorkspaceRequirement>(reqPath)
+  const selectedRequirement =
+    requirements.find((r) => r.id === selectedRequirementId) ?? null
+  const contextLine = xpediOoContextLine({
+    screenKey,
+    pathname,
+    rfp: workspaceRfp,
+    selectedRequirement,
+  })
+  const answerStep = pathname.includes('/workspace/answer')
+  const startTour = (key?: string) => {
+    if (screenTour) {
+      screenTour.startTour(key)
+      return
+    }
+    toast.error('Screen tour is unavailable. Refresh the page.')
+  }
 
   const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
@@ -124,10 +159,9 @@ export function AssistantPanel({
           <AssistantCharacterBlob sizePx={Math.round(remToPx(2.25))} glowEnabled={false} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{ASSISTANT_NAME}</p>
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            Preview · local history
+          <p className="truncate text-sm font-semibold">Ask XpediOo</p>
+          <p className="truncate text-xs text-muted-foreground" title={contextLine}>
+            {contextLine}
           </p>
         </div>
         <div className="flex items-center gap-0.5">
@@ -171,8 +205,8 @@ export function AssistantPanel({
           <div className="sidebar-nav-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-                Ask about RFP intake, categories, documents, or your pipeline. Responses are
-                mocked until the helpdesk API is connected.
+                Hi! I am XpediOo. Ask about this RFP, a requirement, a term, or what to do next.
+                For step-by-step guides, open Help or use Show me how below.
               </div>
             ) : null}
             {messages.map((msg) => (
@@ -197,8 +231,41 @@ export function AssistantPanel({
             <div ref={endRef} />
           </div>
 
+          <div className="flex shrink-0 flex-wrap gap-1.5 border-t border-border px-3 py-2">
+            <QuickChip
+              label="Explain this step"
+              onClick={() =>
+                askXpediOo(
+                  `explain step ${screenKey} in the rfp workspace`,
+                  'Explain this step',
+                )
+              }
+            />
+            {answerStep && selectedRequirement ? (
+              <QuickChip
+                label="Explain this requirement"
+                onClick={() =>
+                  askXpediOo(
+                    `Explain this requirement in plain words: what is the buyer really asking, what would a strong answer include, and give a short model answer.\nRequirement ${selectedRequirement.ref ?? ''}: ${selectedRequirement.text}`,
+                    'Explain this requirement',
+                  )
+                }
+              />
+            ) : null}
+            <QuickChip label="Show me how" onClick={() => startTour(screenKey)} />
+            <QuickChip
+              label="What should I do next?"
+              onClick={() =>
+                askXpediOo(
+                  'Given the current RFP workspace context, what should I do next? Be specific about which button to press.',
+                  'What should I do next?',
+                )
+              }
+            />
+          </div>
+
           <form
-            className="flex shrink-0 gap-2 border-t border-border px-3 py-3"
+            className="flex shrink-0 gap-2 border-b-0 border-t border-border px-3 py-3"
             onSubmit={(e) => {
               e.preventDefault()
               submit()
@@ -225,6 +292,18 @@ export function AssistantPanel({
         </div>
       </div>
     </div>
+  )
+}
+
+function QuickChip({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+      onClick={onClick}
+    >
+      {label}
+    </button>
   )
 }
 

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "welcome",
+    "group": "Getting started",
+    "title": "Welcome to RFP Studio",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "RFP Studio takes an RFP from the moment sales hands it over to the moment you record whether you won.\n## What it does for you\n- Reads the RFP file and pulls out every question, the dates, the EMD and the eligibility criteria.\n- Drafts every answer from your **approved facts** and past answers, with a confidence level.\n- Routes questions to the right people and tracks who has answered.\n- Checks your response before it goes out, and exports it in the buyer's own format.\n- Gives top management a one-page summary of any RFP.\n## Help and Ask XpediOo\n- **Help** (this guide) explains how the studio works, step by step. It works even when AI features are off.\n- **Ask XpediOo** is the AI assistant. Ask it anything about the RFP you are looking at, a requirement, or what to do next. Open it from the button at the top right or with Ctrl + /.\n> New here? Read **Your first RFP in five steps** next."
+  },
+  {
+    "id": "first-rfp",
+    "group": "Getting started",
+    "title": "Your first RFP in five steps",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "Every RFP moves through the same five steps. The bar at the top of an RFP shows where you are; click any step to jump to it.\n1. **Qualify.** Check the details the studio read from the file, add what sales knows, tick the eligibility criteria, then decide Go, Go with partner or No-Go.\n2. **Answer.** The studio drafts every answer. Approve the high-confidence ones in bulk, then work through the rest or send them to colleagues.\n3. **Review & sign-off.** Fix anything the checks flag, sign off deviations and pricing, then mark the RFP ready.\n4. **Export & submit.** Download the buyer's Excel and the Word proposal, tick the submission checklist and mark it submitted.\n5. **Emails & outcome.** Send the stakeholder emails, then record Won or Lost with a reason.\n> Each step has its own page in this guide, with a **Show me on screen** button."
+  },
+  {
+    "id": "navigation",
+    "group": "Getting started",
+    "title": "Finding your way around",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "## Sidebar\n- **Home**: what needs you next, and every RFP by stage.\n- **All RFPs**: the full list with stage, progress, deadline and owner.\n- **Knowledge hub**: approved facts, answer library, source documents, diagrams, certificates and product gaps.\n- **Assignments**: questions you have asked others, and questions asked of you.\n- **Help**: this guide.\n- **Leadership**: every RFP at a glance (only for roles that can see summaries).\n- **Settings**: studio settings, verticals, assignment rules, certificate alerts, and roles and access.\n- **Recent RFPs**: jump straight back to an RFP.\n## Keyboard shortcuts\n- **Ctrl + K**: search RFPs, jump anywhere or run a command.\n- **Ctrl + /**: open or close Ask XpediOo.\n- On the Answer step: **↑ / ↓** move between questions, **Enter** approves and moves on."
+  },
+  {
+    "id": "new-rfp",
+    "group": "Working on an RFP",
+    "title": "Starting an RFP",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "## Responding to a buyer's RFP\n1. Drop the RFP file (Excel, Word or PDF) anywhere on the screen, or click **New RFP**.\n2. The studio reads the questions, dates, EMD, submission mode and eligibility criteria.\n3. Confirm the **vertical** (the buyer's industry), the **complexity** and the modules it found.\n4. Click **Go**. Drafting starts straight away, and the studio suggests an owner for each question.\n## Writing your own RFP\nUse **Write a new RFP** in the New RFP window when you are the buyer. Choose the vertical, pick modules and how many questions each needs, and the studio drafts the RFP for you to review. **Include AI questions in every module** (on by default) adds AI questions to each module, and the **AI and automation** module covers AI use cases and governance. Export it to Word or Excel, or start a response to it.\n### Import requirements from Excel\nAlready have a feature list or question bank? In the RFP you are writing, click **Import from Excel** and choose the file. The studio finds the sheets with a requirement column, suggests which module each part belongs to (change any of them), and with AI on it rewrites short features as “The solution shall…” requirements, skips repeats of questions you already have and finds duplicates already in the RFP. You see the full list before anything is added. Source and reference columns are never added to the RFP.\n### Module reviews\nBefore the RFP goes out, ask colleagues to check it module by module.\n1. In the RFP you are writing, click **Send for review** (or **Review** on one module).\n2. Tick the modules, add one or more reviewers to each (anyone with access to RFP Studio), set a date and an optional note, then **Send**. You can also message them by email, Teams or WhatsApp from the same window.\n3. Reviewers find it under **Assignments → Module reviews**. For each requirement they choose **OK**, **Edit** (new wording or Mandatory/Desirable) or **Remove**, add comments, suggest new requirements, then **Submit review**.\n4. Their suggestions appear under each requirement. **Accept** applies the change, **Reject** sets it aside, and **Accept all** applies everything from one reviewer. Nothing changes until you accept.\n> The vertical matters: the studio uses its playbook to plan the approach and draft answers in the buyer's language."
+  },
+  {
+    "id": "qualify",
+    "group": "Working on an RFP",
+    "title": "Step 1: Qualify",
+    "isGlossary": false,
+    "workspaceStep": "qualify",
+    "body": "Decide whether the bid is worth the effort before you spend days on it.\n1. Check the **RFP card**: dates, EMD, submission mode and contacts were read from the file. Correct anything wrong.\n2. Add the **deal context** sales knows: competitors, incumbent, partner, relationship, budget.\n3. Tick each **eligibility criterion** you can prove, and note the evidence.\n4. Read the **approach plan**: the studio's suggested themes, steps and things to watch for this vertical.\n5. Click **Assess** for an AI score, then choose **Go**, **Go with partner** or **No-Go** and give a reason.\n> Recording a reason for every decision, including No-Go, makes future scores more accurate."
+  },
+  {
+    "id": "answer",
+    "group": "Working on an RFP",
+    "title": "Step 2: Answer",
+    "isGlossary": false,
+    "workspaceStep": "answer",
+    "body": "The studio drafts; you confirm.\n## Drafting and approving\n1. Drafting starts automatically when you click Go. Use **Draft with AI** for anything left blank.\n2. Click **Approve high-confidence** to approve every High answer at once.\n3. Use the filters (Needs attention, Deviations, Approved and so on) to work through the rest.\n4. For each answer: check the text, the compliance status and the source, then press **Enter** to approve and move on.\n## Improving an answer\n- **Shorter**, **More detail** and **Formal** rewrite the answer in place.\n- **Explain this requirement** opens Ask XpediOo with a plain-words explanation and a model answer.\n- Paste or attach screenshots and diagrams; they go into the zip export.\n## Working on many questions at once\nClick **Select**, tick the questions, then use the bar at the bottom to assign them, mark them Needs input or approve them together.\n## Tagging a product gap\nIf an answer meets the requirement but the feature is not in the product today, tag it **Planned** or **Under consideration** in the dashed amber box. It stays internal. See **Product gaps**."
+  },
+  {
+    "id": "routing",
+    "group": "Working on an RFP",
+    "title": "Asking colleagues and choosing the final answer",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "## Suggested owners\nAfter drafting, the studio groups questions by the person or team best placed to answer them. For each group you can **send** it, **pick someone else**, or **keep it with me**, and set a due date (or use one date for all).\n## Asking for input\n1. Mark a question **Needs input**, or click **Ask**. The assign panel opens.\n2. Pick one or more people or a team, set a due date and time, and add a note.\n3. Send a reminder by email, WhatsApp, text or Teams. The reminder opens in that app ready to send.\n## Confirming as an SME\nWhen the studio cannot answer from your knowledge, the question shows a **Confirm as SME** box. Choose **Yes**, **Partly** or **No**, add a short note if it helps (for example \"via the Teams app\"), and click **Draft answer from this**. The AI writes the answer from your confirmation and the approved facts.\n- **Confirm open questions** at the top of the Answer step lists every question waiting for an SME on one screen, so you can confirm them all at once.\n- Tick **Save as an approved fact** and future RFPs that ask the same thing are answered automatically.\n- People you assign get the same **Quick confirm** in their reply window.\n## Choosing the final answer\nReplies are inputs, not answers. As the RFP owner you decide:\n- **Use this reply** replaces the draft with one reply.\n- **Add to answer** appends it.\n- Tick several replies (and the draft if you like) and click **Combine into one concise answer**. The AI merges them, keeps the most cautious compliance and adds **CHECK:** lines where the replies disagree.\nA question counts as answered only when you **Approve** it. Approving closes any asks still waiting.\n> Teams: by default only the team lead receives questions sent to a team. An Admin can change this in Settings → Assignments."
+  },
+  {
+    "id": "review",
+    "group": "Working on an RFP",
+    "title": "Step 3: Review & sign-off",
+    "isGlossary": false,
+    "workspaceStep": "review",
+    "body": "Catch problems before the buyer does.\n1. Fix every **red check**: missing mandatory answers, another customer's name, placeholder text and similar.\n2. Go through the **deviation register**. Management signs off every answer that is not fully compliant.\n3. Enter **commercials**. Discounts above the limit need approval from Sales or an Admin.\n4. Click **Sign off & mark ready**."
+  },
+  {
+    "id": "export",
+    "group": "Working on an RFP",
+    "title": "Step 4: Export & submit",
+    "isGlossary": false,
+    "workspaceStep": "export",
+    "body": "1. Download the **buyer's Excel** filled in their format, a **compliance matrix**, and the **Word proposal**.\n2. Draft the **executive summary** for the proposal.\n3. Tick off the **submission checklist**: signatures, DSC, separate technical and commercial bids, annexures.\n4. Click **Mark as submitted** and add the portal receipt number.\n> Internal notes and product gap tags are never included in any export."
+  },
+  {
+    "id": "emails",
+    "group": "Working on an RFP",
+    "title": "Step 5: Emails & outcome",
+    "isGlossary": false,
+    "workspaceStep": "emails",
+    "body": "1. Pick the teams you want to write to, then click **Draft**. The emails are: **Sales** (status and risks), **Implementation** (what we promised), **Product** (gaps and roadmap) and **Management** (value, discount and risks).\n2. Recipients are remembered for every RFP.\n3. Copy each email or mark it sent.\n4. Record the outcome, **Won** or **Lost**, with a reason."
+  },
+  {
+    "id": "summary",
+    "group": "Working on an RFP",
+    "title": "Executive summaries and Leadership",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "## Summary of one RFP\nClick **Summary** at the top of any RFP for a one-page brief: stage, decision, owner, value, answer progress, open questions and risks.\n- A highlighted box lists answers that are **not in the product today** (Planned and Under consideration), with any **commitment risks** in red. Only roles that can see product gaps see this box.\n- **Write the narrative with AI** adds \"Where we stand\" and \"Decisions needed from leadership\". The numbers are always counted by the studio, not by AI.\n- Download it as Word, or print or save it as PDF.\n## Leadership page\nEvery RFP at a glance: stage, due date, progress, value and product gaps, with a **Summary** button on each."
+  },
+  {
+    "id": "assignments",
+    "group": "Team and tracking",
+    "title": "Assignments",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "- **Tracker**: every question you have asked others, who has it, due date and status.\n- **Assigned to me**: questions others have asked you. Reply with an answer, attachments and a compliance suggestion.\n- **People**: your colleagues and teams, with their open asks.\n## Reminders\nClick **Remind** and choose **Email**, **WhatsApp**, **Text** or **Teams**. The message opens in that app, ready for you to send."
+  },
+  {
+    "id": "knowledge",
+    "group": "Knowledge",
+    "title": "Knowledge hub",
+    "isGlossary": false,
+    "workspaceStep": "knowledge",
+    "body": "Everything the AI is allowed to answer from. The better this is, the more answers come out High confidence.\n- **Approved facts**: checked statements and numbers that must read the same everywhere.\n- **Answer library**: approved answers, added automatically when you approve.\n- **Source documents**: datasheets, past bids and policies. Drop files here to add them.\n- **Diagrams & images**: architecture diagrams and screenshots you can attach to answers.\n- **Certificates**: certifications with expiry dates and renewal alerts.\n- **Product gaps**: internal list of answers that are not in the product today."
+  },
+  {
+    "id": "certificates",
+    "group": "Knowledge",
+    "title": "Certificates and renewal alerts",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "1. Add each certificate with its issuer, number and expiry date, and attach the file.\n2. Set a **renewal owner** and send them reminders.\n3. The studio warns you before expiry (by default 90, 30 and 7 days before; an Admin can change this). A red badge appears on Knowledge hub and a banner on Home.\n- Valid certificates feed into the AI's facts. **Expired certificates are flagged so the AI does not claim them.**"
+  },
+  {
+    "id": "gaps",
+    "group": "Knowledge",
+    "title": "Product gaps",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "An internal record of answers that meet a requirement on paper but are not in the product today.\n## Tagging a gap\nOn the Answer step, use the dashed amber box under the answer:\n- **Planned**: on the roadmap; add a target release or date.\n- **Under consideration**: not committed yet.\nAdd what exactly is missing. The answer to the buyer does not change.\n## The Product gaps list\n- Filter by **Type** and **Status**. The two filters combine.\n- Move each gap through **New → Shared with product team → In development → Shipped**.\n- **Group similar requests** uses AI to show which features several buyers have asked for.\n- **Export to Excel** for your product team or project tool.\n- When a gap is **Shipped**, the studio offers to add it to your approved facts.\n> Gaps never appear in exports, and Sales cannot see them."
+  },
+  {
+    "id": "settings",
+    "group": "Administration",
+    "title": "Settings",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "Only Admins can change settings.\n- **General**: company and product names and defaults.\n- **Verticals**: the industry playbooks the AI uses.\n- **Assignments**: whether questions sent to a team go to the team lead only or to every member.\n- **Certificate alerts**: how many days before expiry to warn.\n- **Roles and access**: who has which role, and what each role can do."
+  },
+  {
+    "id": "roles",
+    "group": "Administration",
+    "title": "Roles and access",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "- **Admin**: everything, including settings and roles. The studio owner is always an Admin.\n- **Bid manager**: runs RFPs end to end.\n- **Sales**: answers commercial questions, sees and edits pricing, and approves discounts above the limit. Never sees product gaps.\n- **Product owner**: answers and tags product gaps. The default role for new people.\n- **Top management**: leadership view of every RFP. An Admin chooses **Read only**, **Edit only** or **Read and edit**.\n- **Viewer**: can look, cannot change anything.\n## Changing access\n1. Go to **Settings → Roles and access**.\n2. Set each person's role, and the default role for everyone else.\n3. Tick or untick permissions in the table. Two rules are fixed: only Sales and Admins approve discounts above the limit, and Sales never sees product gaps.\n> Admins also need Editor access to the studio when it is shared with them, so their changes to roles can be saved."
+  },
+  {
+    "id": "verticals",
+    "group": "Administration",
+    "title": "Verticals",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "A vertical is the buyer's industry. Each has a playbook: typical modules, what buyers in that industry care about, and language to use.\n- The vertical is set when you start an RFP. The studio uses it for the approach plan on Qualify and when drafting.\n- Admins can edit playbooks in **Settings → Verticals**. Separate module names with semicolons."
+  },
+  {
+    "id": "glossary",
+    "group": "Reference",
+    "title": "Glossary",
+    "isGlossary": true,
+    "workspaceStep": null,
+    "body": ""
+  },
+  {
+    "id": "faq",
+    "group": "Reference",
+    "title": "Questions people ask",
+    "isGlossary": false,
+    "workspaceStep": null,
+    "body": "**Why is a button greyed out?** Your role does not allow that action. Hover over it to see why, or ask an Admin.\n**Why are AI features off?** AI drafting, summaries and Ask XpediOo only work when the studio is opened from its claude.ai link while you are signed in.\n**Does anything I mark internal go to the buyer?** No. Internal notes and product gap tags are never exported.\n**Who decides the final answer when several people reply?** The RFP owner. Replies are inputs until the owner approves an answer.\n**Can I undo a bulk approval?** Yes. Use **Undo** on the message that appears straight after.\n**Where do reminders get sent from?** Your own email, WhatsApp, text or Teams app. The studio prepares the message; you press send."
+  }
+]

@@ -30,7 +30,7 @@ export const envSchema = z.object({
   S3_ENDPOINT: z.string().default('http://localhost:9000'),
   S3_BUCKET: z.string().default('rfp-files'),
   S3_ACCESS_KEY: z.string().default('minio'),
-  S3_SECRET_KEY: z.string().default('change-me-local-minio'),
+  S3_SECRET_KEY: z.string().optional().default(''),
   S3_REGION: z.string().default('us-east-1'),
   LLM_PROVIDER: z.enum(['fake', 'anthropic']).default('fake'),
   ANTHROPIC_API_KEY: z.string().optional().default(''),

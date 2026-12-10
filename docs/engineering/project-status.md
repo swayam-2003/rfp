@@ -21,7 +21,7 @@ Copy this file (or sections) into your next Cursor prompt.
 - Layers: controller → service → repository (+ infra ports)
 - Modules: auth, users, orgs, **categories** (template), domains, frameworks, knowledge-hub, documents, search (hybrid + pgvector), **ai (fake providers)**, rfps, ingestion (BullMQ), questions, answers, assignments, reviews, comments, pipeline, export, notifications, dashboard, learning, audit, health
 - Swagger: `/docs`, prefix `/api/v1`
-- Seed: demo org, `admin@rfpstudio.local` / `change-me-local-dev-password`, category list
+- Seed: demo org via `SEED_*` vars in `apps/api/.env` (see `.env.example`), category list
 
 ### RFP file library (dynamic, from disk)
 
@@ -102,7 +102,7 @@ cd apps/api && pnpm exec prisma migrate dev && pnpm seed && pnpm dev
 cd apps/web && pnpm dev
 ```
 
-Login: `admin@rfpstudio.local` / `change-me-local-dev-password`
+Login: credentials from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `apps/api/.env`
 
 ---
 

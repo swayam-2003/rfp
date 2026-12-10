@@ -11,6 +11,17 @@ import { PrismaService } from '../../database/prisma.service';
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
+  countActiveUsers() {
+    return this.prisma.user.count({ where: { isActive: true } });
+  }
+
+  findById(id: string) {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, name: true, role: true },
+    });
+  }
+
   list(organizationId: string) {
     return this.prisma.user.findMany({
       where: { organizationId },

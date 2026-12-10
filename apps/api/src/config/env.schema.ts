@@ -26,8 +26,15 @@ export const envSchema = z.object({
   S3_SECRET_KEY: z.string().optional().default(''),
   S3_REGION: z.string().default('us-east-1'),
   APP_ENCRYPTION_KEY: z.string().optional().default(''),
-  LLM_PROVIDER: z.enum(['fake', 'anthropic']).default('fake'),
+  LLM_PROVIDER: z
+    .enum(['fake', 'anthropic', 'gemini', 'openrouter'])
+    .default('fake'),
   ANTHROPIC_API_KEY: z.string().optional().default(''),
+  OPENROUTER_API_KEY: z.string().optional().default(''),
+  OPENROUTER_DEFAULT_MODEL: z
+    .string()
+    .optional()
+    .default('anthropic/claude-sonnet-5.5'),
   GEMINI_DEFAULT_MODEL: z.string().optional().default('gemini-1.5-flash'),
   ANTHROPIC_DEFAULT_MODEL: z.string().optional().default('claude-sonnet-4-20250514'),
   EMBEDDING_PROVIDER: z.enum(['fake', 'http']).default('fake'),

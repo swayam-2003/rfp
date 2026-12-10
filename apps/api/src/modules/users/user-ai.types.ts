@@ -1,4 +1,4 @@
-export type AiProviderId = 'fake' | 'anthropic' | 'gemini';
+export type AiProviderId = 'fake' | 'anthropic' | 'gemini' | 'openrouter';
 
 export type UserAiPreferences = {
   provider: AiProviderId;

@@ -69,6 +69,10 @@ export class AppConfigService {
     return {
       llmProvider: this.env.LLM_PROVIDER,
       anthropicApiKey: this.env.ANTHROPIC_API_KEY ?? '',
+      openrouterApiKey: this.env.OPENROUTER_API_KEY ?? '',
+      openrouterDefaultModel: this.env.OPENROUTER_DEFAULT_MODEL,
+      anthropicDefaultModel: this.env.ANTHROPIC_DEFAULT_MODEL,
+      geminiDefaultModel: this.env.GEMINI_DEFAULT_MODEL,
       embeddingProvider: this.env.EMBEDDING_PROVIDER,
       embeddingApiKey: this.env.EMBEDDING_API_KEY ?? '',
       embeddingDimensions: this.env.EMBEDDING_DIMENSIONS,

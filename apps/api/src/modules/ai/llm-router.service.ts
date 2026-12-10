@@ -5,6 +5,7 @@ import { UserAiService } from '../users/user-ai.service';
 import { AnthropicLlmProvider } from './adapters/anthropic-llm.provider';
 import { FakeLlmProvider } from './adapters/fake-llm.provider';
 import { GeminiLlmProvider } from './adapters/gemini-llm.provider';
+import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
 import { LlmProvider } from './ports/llm.provider';
 import type { AiProviderId } from '../users/user-ai.types';
 
@@ -16,26 +17,60 @@ export class LlmRouterService {
     private readonly fake: FakeLlmProvider,
     private readonly anthropic: AnthropicLlmProvider,
     private readonly gemini: GeminiLlmProvider,
+    private readonly openrouter: OpenRouterLlmProvider,
   ) {}
 
-  async forUser(userId?: string): Promise<LlmProvider> {
-    if (!userId) return this.fake;
-    const creds = await this.userAi.getCredentials(userId);
-    if (creds.provider === 'fake' || !creds.apiKey) return this.fake;
+  private defaultModelFor(provider: AiProviderId): string {
+    const ai = this.config.ai;
+    if (provider === 'anthropic') return ai.anthropicDefaultModel;
+    if (provider === 'gemini') return ai.geminiDefaultModel;
+    if (provider === 'openrouter') return ai.openrouterDefaultModel;
+    return 'fake';
+  }
 
-    const model =
-      creds.model ??
-      (creds.provider === 'anthropic'
-        ? this.config.env.ANTHROPIC_DEFAULT_MODEL
-        : this.config.env.GEMINI_DEFAULT_MODEL);
-
-    if (creds.provider === 'anthropic') {
-      return this.anthropic.withCredentials(creds.apiKey, model);
+  private providerSession(
+    provider: AiProviderId,
+    apiKey: string,
+    model: string,
+  ): LlmProvider {
+    if (provider === 'anthropic') {
+      return this.anthropic.withCredentials(apiKey, model);
     }
-    if (creds.provider === 'gemini') {
-      return this.gemini.withCredentials(creds.apiKey, model);
+    if (provider === 'gemini') {
+      return this.gemini.withCredentials(apiKey, model);
+    }
+    if (provider === 'openrouter') {
+      return this.openrouter.withCredentials(apiKey, model);
     }
     return this.fake;
+  }
+
+  private orgDefaultProvider(): LlmProvider {
+    const ai = this.config.ai;
+    if (ai.llmProvider === 'openrouter' && ai.openrouterApiKey) {
+      return this.openrouter.withCredentials(
+        ai.openrouterApiKey,
+        ai.openrouterDefaultModel,
+      );
+    }
+    if (ai.llmProvider === 'anthropic' && ai.anthropicApiKey) {
+      return this.anthropic.withCredentials(
+        ai.anthropicApiKey,
+        ai.anthropicDefaultModel,
+      );
+    }
+    return this.fake;
+  }
+
+  async forUser(userId?: string): Promise<LlmProvider> {
+    if (userId) {
+      const creds = await this.userAi.getCredentials(userId);
+      if (creds.provider !== 'fake' && creds.apiKey) {
+        const model = creds.model ?? this.defaultModelFor(creds.provider);
+        return this.providerSession(creds.provider, creds.apiKey, model);
+      }
+    }
+    return this.orgDefaultProvider();
   }
 
   async testConnection(
@@ -44,31 +79,34 @@ export class LlmRouterService {
   ) {
     const stored = await this.userAi.getCredentials(userId);
     const provider = input.provider;
-    const apiKey = input.apiKey?.trim() || stored.apiKey;
+    const apiKey =
+      input.apiKey?.trim() ||
+      stored.apiKey ||
+      (provider === 'openrouter'
+        ? this.config.ai.openrouterApiKey
+        : provider === 'anthropic'
+          ? this.config.ai.anthropicApiKey
+          : undefined);
     if (provider !== 'fake' && !apiKey) {
       throw new BadRequestException('API key is required to test');
     }
     const model =
       input.model?.trim() ||
       stored.model ||
-      (provider === 'anthropic'
-        ? this.config.env.ANTHROPIC_DEFAULT_MODEL
-        : this.config.env.GEMINI_DEFAULT_MODEL);
+      this.defaultModelFor(provider);
 
     const llm =
-      provider === 'anthropic'
-        ? this.anthropic.withCredentials(apiKey!, model)
-        : provider === 'gemini'
-          ? this.gemini.withCredentials(apiKey!, model)
-          : this.fake;
+      provider === 'fake'
+        ? this.fake
+        : this.providerSession(provider, apiKey!, model);
 
     await llm.generateJson({
       organizationId: 'test',
       userId,
       purpose: 'health-check',
       system: 'Reply with JSON only.',
-      user: '{}',
-      schema: z.object({ ok: z.boolean() }),
+      user: '{"ping":true}',
+      schema: z.object({ ok: z.boolean().optional(), ping: z.boolean().optional() }),
     });
 
     return { ok: true, provider, model };

@@ -61,6 +61,33 @@ export class FakeLlmProvider extends LlmProvider {
     if (purpose === 'health-check') {
       return { ok: true };
     }
-    return { result: 'ok' };
+    if (purpose === 'extract-requirements') {
+      return {
+        requirements: [
+          {
+            ref: '1.1',
+            section: 'General',
+            text: 'The bidder shall describe deployment options (on-premises and cloud) and data residency.',
+            mandatory: true,
+          },
+        ],
+      };
+    }
+    if (
+      purpose === 'workspace-draft-requirement' ||
+      purpose === 'xpedioo-assistant' ||
+      purpose === 'workspace-ai-text'
+    ) {
+      return {
+        answer:
+          'We support on-premises deployment in the customer data centre with standard ITSM/ITAM modules.',
+        compliance: 'Fully Compliant',
+        text: `**XpediOo (demo)** — ${user.slice(0, 160)}… Set LLM_PROVIDER=openrouter on the API for live answers.`,
+      };
+    }
+    if (purpose === 'workspace-ai-json') {
+      return { value: [] };
+    }
+    return { result: 'ok', text: 'Demo mode — set LLM_PROVIDER=openrouter on the API.' };
   }
 }

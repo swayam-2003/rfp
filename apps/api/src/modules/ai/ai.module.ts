@@ -3,6 +3,7 @@ import { FakeEmbeddingProvider } from './adapters/fake-embedding.provider';
 import { FakeLlmProvider } from './adapters/fake-llm.provider';
 import { AnthropicLlmProvider } from './adapters/anthropic-llm.provider';
 import { GeminiLlmProvider } from './adapters/gemini-llm.provider';
+import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
 import { AiRunService } from './ai-run.service';
 import { AiService } from './ai.service';
 import { EmbeddingProvider } from './ports/embedding.provider';
@@ -20,6 +21,7 @@ import { UserAiController } from '../users/user-ai.controller';
     FakeLlmProvider,
     AnthropicLlmProvider,
     GeminiLlmProvider,
+    OpenRouterLlmProvider,
     {
       provide: EmbeddingProvider,
       useClass: FakeEmbeddingProvider,

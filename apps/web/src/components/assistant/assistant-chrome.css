@@ -1,0 +1,46 @@
+.assistant-fab-anchor {
+  position: fixed;
+  z-index: 60;
+  touch-action: none;
+  bottom: max(var(--spacing-sm), env(safe-area-inset-bottom, 0rem));
+  right: max(var(--spacing-sm), env(safe-area-inset-right, 0rem));
+}
+
+.assistant-fab__blob {
+  display: block;
+}
+
+.assistant-panel {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 0.0625rem solid color-mix(in srgb, var(--sidebar-border) 80%, transparent);
+  background: var(--card);
+  box-shadow:
+    0 1.25rem 3rem -0.75rem hsl(0 0% 0% / 0.18),
+    0 0 0 0.0625rem color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.assistant-panel--expanded {
+  inset: max(var(--spacing-sm), env(safe-area-inset-top, 0rem))
+    max(var(--spacing-sm), env(safe-area-inset-right, 0rem))
+    max(var(--spacing-sm), env(safe-area-inset-bottom, 0rem))
+    max(var(--spacing-sm), env(safe-area-inset-left, 0rem));
+  width: auto !important;
+  height: auto !important;
+  max-width: none;
+  max-height: none;
+}
+
+@media (max-width: 48rem) {
+  .assistant-panel:not(.assistant-panel--expanded) {
+    left: var(--spacing-sm);
+    right: var(--spacing-sm);
+    bottom: var(--spacing-sm);
+    width: auto !important;
+    max-height: min(78dvh, 40rem);
+  }
+}

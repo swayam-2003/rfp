@@ -36,6 +36,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { RfpLibraryModule } from './modules/rfp-library/rfp-library.module';
 import { RfpsModule } from './modules/rfps/rfps.module';
 import { SearchModule } from './modules/search/search.module';
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -73,6 +74,7 @@ import { UsersModule } from './modules/users/users.module';
     DashboardModule,
     LearningModule,
     AuditModule,
+    WorkspaceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

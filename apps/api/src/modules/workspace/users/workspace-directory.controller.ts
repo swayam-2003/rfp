@@ -1,0 +1,56 @@
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../../common/types/auth-user';
+import { UsersService } from '../../users/users.service';
+import { DocumentRecordRepository } from '../document-store/document-record.repository';
+
+@ApiTags('workspace-directory')
+@ApiBearerAuth()
+@Controller('workspace/directory')
+export class WorkspaceDirectoryController {
+  constructor(
+    private readonly users: UsersService,
+    private readonly documents: DocumentRecordRepository,
+  ) {}
+
+  @Get('users')
+  async searchUsers(@CurrentUser() user: AuthUser, @Query('q') q?: string) {
+    const needle = (q ?? '').trim().toLowerCase();
+    const rows = await this.users.list(user.organizationId);
+    return rows
+      .filter(
+        (row) =>
+          !needle ||
+          row.name.toLowerCase().includes(needle) ||
+          row.email.toLowerCase().includes(needle),
+      )
+      .slice(0, 20)
+      .map((row) => ({ id: row.id, name: row.name, email: row.email }));
+  }
+
+  @Post('profiles')
+  async resolveProfiles(
+    @CurrentUser() user: AuthUser,
+    @Body('ids') ids: string[],
+  ) {
+    const out: Record<string, { id: string; name: string; email?: string }> = {};
+    const orgUsers = await this.users.list(user.organizationId);
+    for (const id of ids ?? []) {
+      const match = orgUsers.find((u) => u.id === id);
+      if (match) {
+        out[id] = { id, name: match.name, email: match.email };
+        continue;
+      }
+      const legacy = await this.documents.getDocument(
+        user.organizationId,
+        '_names',
+        id,
+      );
+      if (legacy && typeof legacy.name === 'string') {
+        out[id] = { id, name: legacy.name };
+      }
+    }
+    return out;
+  }
+}

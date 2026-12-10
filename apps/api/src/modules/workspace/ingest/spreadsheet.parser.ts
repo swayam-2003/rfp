@@ -1,0 +1,137 @@
+import ExcelJS from 'exceljs';
+
+export type SheetColumnMap = {
+  header: number;
+  text: number;
+  ref: number;
+  section: number;
+  compliance: number;
+  response: number;
+};
+
+export type ParsedRequirementRow = {
+  ref: string;
+  section: string;
+  text: string;
+  mandatory: boolean;
+  row: number;
+  sheet: string;
+};
+
+export type ParsedWorkbook = {
+  fileName: string;
+  sheets: { name: string; rowCount: number }[];
+  activeSheetIndex: number;
+  map: SheetColumnMap;
+  previewRows: string[];
+  requirements: ParsedRequirementRow[];
+};
+
+function guessMap(headerRow: ExcelJS.Row): SheetColumnMap {
+  const cells = headerRow.values as ExcelJS.CellValue[];
+  const headers = cells.map((c, i) =>
+    String(c ?? `Column ${i}`).toLowerCase(),
+  );
+  const find = (needles: string[]) =>
+    headers.findIndex(
+      (h) => typeof h === 'string' && needles.some((n) => h.includes(n)),
+    );
+  const text = find([
+    'requirement',
+    'question',
+    'description',
+    'scope',
+    'spec',
+    'compliance',
+    'capability',
+    'feature',
+    'statement',
+  ]);
+  const ref = find(['ref', 's.no', 'sr', 'clause', 'item']);
+  const section = find(['section', 'module', 'category', 'area']);
+  return {
+    header: Math.max(0, headerRow.number - 1),
+    text: text >= 0 ? text : 0,
+    ref: ref >= 0 ? ref : -1,
+    section: section >= 0 ? section : -1,
+    compliance: -1,
+    response: -1,
+  };
+}
+
+function sheetRequirements(
+  sheet: ExcelJS.Worksheet,
+  map: SheetColumnMap,
+): ParsedRequirementRow[] {
+  const reqs: ParsedRequirementRow[] = [];
+  let lastSection = '';
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber <= map.header + 1) return;
+    const values = row.values as ExcelJS.CellValue[];
+    const text = String(values[map.text] ?? '').trim();
+    const section =
+      map.section >= 0 ? String(values[map.section] ?? '').trim() : '';
+    if (section) lastSection = section;
+    if (text.length < 4) return;
+    const filled = values.filter((c) => String(c ?? '').trim()).length;
+    if (filled === 1 && text.length < 80 && map.ref >= 0) {
+      lastSection = text;
+      return;
+    }
+    reqs.push({
+      ref: map.ref >= 0 ? String(values[map.ref] ?? '').trim() : '',
+      section: section || lastSection,
+      text,
+      mandatory: /\b(shall|must|mandatory)\b/i.test(text),
+      row: rowNumber,
+      sheet: sheet.name,
+    });
+  });
+  return reqs;
+}
+
+export async function parseExcelBuffer(
+  buffer: Buffer,
+  fileName: string,
+): Promise<ParsedWorkbook> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheets = workbook.worksheets.filter((s) => s.rowCount > 2);
+  const active = sheets[0];
+  if (!active) {
+    throw new Error('No usable sheets found in workbook.');
+  }
+  const headerRow = active.getRow(1);
+  const map = guessMap(headerRow);
+  const requirements = sheetRequirements(active, map);
+  const previewRows = requirements.slice(0, 4).map((r) => r.text);
+  return {
+    fileName,
+    sheets: sheets.map((s) => ({ name: s.name, rowCount: s.rowCount })),
+    activeSheetIndex: 0,
+    map,
+    previewRows,
+    requirements,
+  };
+}
+
+export function heuristicRequirementsFromText(text: string): ParsedRequirementRow[] {
+  const out: ParsedRequirementRow[] = [];
+  text.split(/\n+/).forEach((line, index) => {
+    const trimmed = line.trim();
+    if (trimmed.length < 30) return;
+    if (!/\b(shall|must|required|support|provide|vendor|bidder)\b/i.test(trimmed)) {
+      return;
+    }
+    const match = trimmed.match(/^((?:\d+\.)+\d*|\d+\)|[a-z]\))\s+/i);
+    out.push({
+      ref: match ? match[1] : '',
+      section: '',
+      text: match ? trimmed.slice(match[0].length) : trimmed,
+      mandatory: /\b(shall|must|mandatory)\b/i.test(trimmed),
+      row: index + 1,
+      sheet: 'text',
+    });
+  });
+  return out.slice(0, 1500);
+}

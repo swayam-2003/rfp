@@ -1,0 +1,29 @@
+node_modules
+dist
+build
+coverage
+.env
+.env.local
+.env.*
+!.env.example
+docker-compose.env
+*.log
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+apps/api/prisma/*.db
+apps/api/uploads
+.turbo
+
+# Local customer RFP library — keep on disk only, never publish
+RFP/
+
+# Binary artifacts (documents, media, installers)
+*.pdf
+*.mp4
+*.docx
+*.xlsx
+*.pptx
+*.dmg
+*.url

@@ -1,0 +1,16 @@
+{
+  "name": "rfp-xpedioo",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "dev:api": "pnpm --filter @rfp/api run start:dev",
+    "dev:web": "pnpm --filter @rfp/web run dev",
+    "build": "pnpm -r run build",
+    "test": "pnpm --filter @rfp/api run test",
+    "test:e2e": "pnpm --filter @rfp/api run test:e2e",
+    "lint": "pnpm -r run lint"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

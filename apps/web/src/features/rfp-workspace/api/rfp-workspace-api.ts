@@ -1,0 +1,147 @@
+import { API_BASE_URL } from '@/lib/api-config'
+import { apiRequest } from '@/lib/api-client'
+import { apiUpload } from '@/lib/api-upload'
+
+export type IngestParseResult = {
+  kind: 'excel' | 'text'
+  fileName: string
+  requirements: Array<{
+    ref?: string
+    section?: string
+    text: string
+    mandatory?: boolean
+  }>
+  previewRows?: string[]
+}
+
+export async function parseIngestFile(file: File, token: string | null) {
+  const form = new FormData()
+  form.append('file', file)
+  return apiUpload<IngestParseResult>('/workspace/ingest/parse', form, token)
+}
+
+export async function createRfpFromIngest(
+  body: Record<string, unknown>,
+  token: string | null,
+) {
+  return apiRequest<{ id: string }>('/workspace/ingest/create', {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
+export async function createSampleRfp(token: string | null) {
+  return apiRequest<{ id: string }>('/workspace/ingest/sample', {
+    method: 'POST',
+    token,
+  })
+}
+
+export async function patchRfpHeader(
+  rfpId: string,
+  patch: Record<string, unknown>,
+  token: string | null,
+) {
+  return apiRequest(`/workspace/rfps/${rfpId}`, {
+    method: 'PATCH',
+    body: { patch },
+    token,
+  })
+}
+
+export async function patchRequirement(
+  rfpId: string,
+  requirementId: string,
+  patch: Record<string, unknown>,
+  token: string | null,
+) {
+  return apiRequest(`/workspace/rfps/${rfpId}/requirements/${requirementId}`, {
+    method: 'PATCH',
+    body: { patch },
+    token,
+  })
+}
+
+export async function draftRequirementWithAi(
+  rfpId: string,
+  requirementId: string,
+  token: string | null,
+) {
+  return apiRequest<{ answer: string; compliance: string }>(
+    `/workspace/ai/rfps/${rfpId}/requirements/${requirementId}/draft`,
+    { method: 'POST', token },
+  )
+}
+
+export async function createSmeAsk(
+  body: {
+    rfpId: string
+    requirementId: string
+    personId?: string
+    due?: string
+    note?: string
+  },
+  token: string | null,
+) {
+  return apiRequest<{ id: string }>('/workspace/assignments/sme-ask', {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
+export async function listOpenSmeAsks(token: string | null) {
+  return apiRequest<Array<{ id: string; data: Record<string, unknown> }>>(
+    '/workspace/assignments',
+    { token },
+  )
+}
+
+export async function searchDirectoryUsers(q: string, token: string | null) {
+  const params = new URLSearchParams({ q })
+  return apiRequest<Array<{ id: string; name: string; email: string }>>(
+    `/workspace/directory/users?${params}`,
+    { token },
+  )
+}
+
+export async function restoreWorkspaceBackup(
+  backup: Record<string, unknown>,
+  token: string | null,
+) {
+  return apiRequest<{ records: number; blobs: number }>(
+    '/workspace/admin/restore-backup',
+    { method: 'POST', body: backup, token },
+  )
+}
+
+export async function downloadComplianceMatrix(
+  rfpId: string,
+  token: string | null,
+): Promise<Blob> {
+  const res = await fetch(
+    `${API_BASE_URL}/workspace/rfps/${rfpId}/export/compliance-matrix.xlsx`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+  )
+  if (!res.ok) {
+    throw new Error('Export failed')
+  }
+  return res.blob()
+}
+
+export async function listMyAuditEntries(token: string | null) {
+  return apiRequest<Array<{ id: string; data: Record<string, unknown> }>>(
+    '/workspace/audit/mine',
+    { token },
+  )
+}
+
+export async function listCollectionByName(collectionName: string, token: string | null) {
+  return apiRequest<Array<{ id: string; data: Record<string, unknown> }>>(
+    `/workspace/collections/${collectionName}`,
+    { token },
+  )
+}

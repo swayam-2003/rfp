@@ -1,0 +1,53 @@
+export type WorkspaceRfp = {
+  id: string
+  buyer?: string
+  title?: string
+  stage?: string
+  dueDate?: string
+  ownerId?: string
+  kind?: string
+  summary?: string
+  stats?: { total?: number; approved?: number; drafted?: number; needs?: number }
+  deal?: { sourceType?: string; sourceName?: string }
+  goDecision?: string
+  goReason?: string
+  emailsSent?: boolean
+  outcome?: string
+  reviewSignedAt?: number
+  updatedAt?: number
+}
+
+export type WorkspaceRequirement = {
+  id: string
+  n?: number
+  type?: string
+  ref?: string
+  section?: string
+  sheet?: string
+  mandatory?: boolean
+  text?: string
+  answer?: string
+  status?: string
+  compliance?: string
+  askId?: string
+}
+
+export type RfpWorkspaceStep =
+  | 'qualify'
+  | 'answer'
+  | 'review'
+  | 'export'
+  | 'emails'
+
+export type SmeAsk = {
+  id: string
+  rfpId?: string
+  reqId?: string
+  ref?: string
+  q?: string
+  buyer?: string
+  personId?: string
+  due?: string
+  note?: string
+  status?: string
+}

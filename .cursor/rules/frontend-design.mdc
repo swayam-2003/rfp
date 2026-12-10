@@ -1,0 +1,11 @@
+---
+description: RFP Studio web UI tokens and layout conventions
+alwaysApply: false
+---
+# Frontend design standards
+
+- **Colors**: HSL only in `apple-tokens.css` — no hex in source. Use semantic vars (`--foreground`, `--sidebar-accent`, etc.) or Tailwind theme aliases.
+- **Sizing**: `rem` for spacing, radii, typography, and CSS layout. Avoid `px` in stylesheets and Tailwind arbitrary values.
+- **Breakpoints**: use `48rem` (see `--breakpoint-md`), not `767px`.
+- **API base URL**: import from `lib/api-config.ts` only.
+- **JS layout math** (drag, `getBoundingClientRect`): convert with `remToPx()` and `layoutRem` from `lib/rem.ts`; store logical constants in rem.

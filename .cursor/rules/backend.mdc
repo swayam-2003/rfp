@@ -1,0 +1,23 @@
+---
+description: RFP Studio NestJS backend rules
+globs: apps/api/**/*.ts
+alwaysApply: true
+---
+Source of truth: docs/architecture/backend-plan-nestjs.md. Build only the phase I name.
+
+Style reference: nestjs/nest samples (module/controller/service/dto per feature, DI everywhere).
+Template slice: modules/categories. Copy its structure for every module.
+
+Layers: Controller (HTTP only) -> Service (rules) -> Repository (Prisma only).
+Repositories and third-party adapters are abstract classes; bind with { provide, useClass }.
+Never import PrismaService outside repositories. Never put logic in controllers.
+Cross-module reactions use @nestjs/event-emitter, not circular imports.
+
+Every RFP has exactly one required categoryId. Retrieval boosts same-category content.
+Owner resolution: category override -> domain owner -> backup owner.
+
+Code style: no `any`; functions <=25 lines; files <=150 lines; early returns; descriptive names;
+DTOs with class-validator + @ApiProperty; mappers for responses; use Nest built-in exceptions.
+organizationId always from JWT. AI only via LlmProvider/EmbeddingProvider; prompts are pure functions in ai/prompts; validate output with Zod; log AiRun.
+Tests: unit tests with fakes beside each service; never call real LLMs in tests.
+Ask before adding dependencies. End each task by listing files changed and how to run tests.

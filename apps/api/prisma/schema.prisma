@@ -102,6 +102,8 @@ model Organization {
   notifications Notification[]
   activityLogs ActivityLog[]
   aiRuns    AiRun[]
+  workspaceDocuments WorkspaceDocument[]
+  workspaceBlobs     WorkspaceBlob[]
 }
 
 model User {
@@ -485,4 +487,35 @@ model AiRun {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, purpose])
+}
+
+/// JSON document store (collection path + document id) for the proposal workspace.
+model WorkspaceDocument {
+  organizationId   String
+  collectionPath   String
+  documentId       String
+  payload          Json
+  createdByUserId  String?
+  updatedByUserId  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, collectionPath, documentId])
+  @@index([organizationId, collectionPath])
+}
+
+model WorkspaceBlob {
+  id              String   @id @default(uuid())
+  organizationId  String
+  storageKey      String
+  mimeType        String?
+  sizeBytes       Int?
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }

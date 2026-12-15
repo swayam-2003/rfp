@@ -78,11 +78,124 @@ export class RfpAiCompletionController {
       user,
       String(row?.data.text ?? ''),
       buyer,
+      {
+        company: String(rfp['company'] ?? ''),
+        product: String(rfp['product'] ?? ''),
+        buyer: buyer ?? 'unknown',
+        segment: String(rfp['segment'] ?? 'enterprise'),
+        rfpTitle: String(rfp['title'] ?? ''),
+        approachEmphasis: String(rfp['approachEmphasis'] ?? ''),
+      },
     );
     await this.workspace.patchRequirement(user, rfpId, requirementId, {
-      ...drafted,
-      status: 'draft',
+      answer: drafted.answer,
+      compliance: drafted.compliance,
+      confidence: drafted.confidence,
+      status: drafted.status,
+      source: drafted.source,
     });
     return drafted;
+  }
+
+  @Post('rfps/:rfpId/assess')
+  async assessRfp(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+  ) {
+    await this.permissions.assertCan(user, 'rfp.manage');
+    const rfp = await this.workspace.getRfpById(user, rfpId);
+    const assessment = await this.completion.assessRfp(user, rfp);
+    await this.workspace.patchRfp(user, rfpId, {
+      assessment,
+      assessedAt: Date.now(),
+    });
+    return assessment;
+  }
+
+  @Post('rfps/:rfpId/decide-regret')
+  async regretLetter(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+    @Body() body: { reason?: string },
+  ) {
+    await this.permissions.assertCan(user, 'rfp.manage');
+    const rfp = await this.workspace.getRfpById(user, rfpId);
+    const letter = await this.completion.generateRegretLetter(
+      user,
+      rfp,
+      body.reason,
+    );
+    await this.workspace.patchRfp(user, rfpId, {
+      regretLetter: letter,
+    });
+    return { letter };
+  }
+
+  @Post('rfps/:rfpId/approach')
+  async generateApproach(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+  ) {
+    await this.permissions.assertCan(user, 'rfp.manage');
+    const rfp = await this.workspace.getRfpById(user, rfpId);
+    const approach = await this.completion.generateApproach(user, rfp);
+    await this.workspace.patchRfp(user, rfpId, {
+      approach,
+      approachEmphasis: approach.emphasis ?? '',
+    });
+    return approach;
+  }
+
+  @Post('rfps/:rfpId/auto-after-go')
+  async autoAfterGo(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+  ) {
+    await this.permissions.assertCan(user, 'answer.draft');
+    const rfp = await this.workspace.getRfpById(user, rfpId);
+    const requirements = await this.workspace.listRequirements(user, rfpId);
+    const buyer =
+      typeof rfp['buyer'] === 'string' ? (rfp['buyer'] as string) : undefined;
+    let drafted = 0;
+    for (const row of requirements) {
+      const answer = String(row.data.answer ?? '').trim();
+      if (answer) continue;
+      const text = String(row.data.text ?? '').trim();
+      if (!text) continue;
+      const result = await this.completion.draftRequirementAnswer(
+        user,
+        text,
+        buyer,
+        {
+          company: String(rfp['company'] ?? ''),
+          product: String(rfp['product'] ?? ''),
+          buyer: buyer ?? 'unknown',
+          segment: String(rfp['segment'] ?? 'enterprise'),
+          rfpTitle: String(rfp['title'] ?? ''),
+          approachEmphasis: String(rfp['approachEmphasis'] ?? ''),
+        },
+      );
+      await this.workspace.patchRequirement(user, rfpId, row.id, {
+        answer: result.answer,
+        compliance: result.compliance,
+        confidence: result.confidence,
+        status: result.status,
+        source: result.source,
+      });
+      drafted += 1;
+    }
+    return { drafted, total: requirements.length };
+  }
+
+  @Post('rfps/:rfpId/emails')
+  async generateEmails(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+  ) {
+    await this.permissions.assertCan(user, 'export');
+    const rfp = await this.workspace.getRfpById(user, rfpId);
+    const emails = await this.completion.generateStakeholderEmails(user, rfp);
+    await this.workspace.patchRfp(user, rfpId, { emails });
+    return emails;
   }
 }

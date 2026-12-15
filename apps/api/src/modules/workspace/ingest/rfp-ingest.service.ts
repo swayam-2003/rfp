@@ -100,14 +100,18 @@ export class RfpIngestService {
 
     if (user && text.length > 200) {
       try {
-        const extracted = await this.aiCompletion.extractRfpDocument(
+        const extracted = await this.aiCompletion.extractUploadedDocumentClassic(
           user,
           name,
           text,
         );
         card = extracted.card;
         libraryPairs = extracted.libraryPairs;
-        if (extracted.requirements.length) {
+        const looksLumped =
+          extracted.requirements.length > 0 &&
+          extracted.requirements.length <= 3 &&
+          Math.max(...extracted.requirements.map((r) => r.text.length)) > 2_000;
+        if (extracted.requirements.length && !looksLumped) {
           requirements = extracted.requirements.map((row, index) => ({
             ref: row.ref,
             section: row.section,

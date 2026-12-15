@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/types/auth-user';
+import { UsersService } from '../../users/users.service';
 import { generateEntityId } from '../core/entity-id.generator';
 import { WorkspaceCollections } from '../core/workspace-collections';
 import { DocumentRecordRepository } from '../document-store/document-record.repository';
@@ -23,14 +24,57 @@ export class TeamDirectoryService {
   constructor(
     private readonly documents: DocumentRecordRepository,
     private readonly permissions: StudioPermissionService,
+    private readonly users: UsersService,
   ) {}
 
   async list(user: AuthUser): Promise<TeamPerson[]> {
+    await this.ensureRosterFromAccessMembers(user);
     const rows = await this.documents.listDocuments(
       user.organizationId,
       WorkspaceCollections.team,
     );
-    return rows.map((row) => this.toPerson(row.id, row.data));
+    const people = rows.map((row) => this.toPerson(row.id, row.data));
+    const byEmail = new Map<string, TeamPerson>();
+    for (const person of people) {
+      const key = person.email.trim().toLowerCase() || person.id;
+      const prev = byEmail.get(key);
+      // Prefer rows linked to a Nest userId (seed / access sync) over classic backup-only rows.
+      if (!prev || (!prev.userId && person.userId)) {
+        byEmail.set(key, person);
+      }
+    }
+    return [...byEmail.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Keep Assignments → People in sync with Roles & access members and org users.
+   * Idempotent; safe to call on every list.
+   */
+  async ensureRosterFromAccessMembers(user: AuthUser): Promise<void> {
+    const config = await this.permissions.loadAccessConfig(user.organizationId);
+    const memberIds = Object.keys(config.members ?? {});
+    const orgUsers = await this.users.list(user.organizationId);
+    const byId = new Map(orgUsers.map((u) => [u.id, u]));
+
+    for (const userId of memberIds) {
+      const u = byId.get(userId);
+      if (!u) continue;
+      await this.linkOrCreatePerson(user.organizationId, user.userId, {
+        userId: u.id,
+        name: u.name,
+        email: u.email,
+      });
+    }
+
+    // Always surface the signed-in user so Demo Admin is not missing from People.
+    const self = byId.get(user.userId);
+    if (self) {
+      await this.linkOrCreatePerson(user.organizationId, user.userId, {
+        userId: self.id,
+        name: self.name,
+        email: self.email,
+      });
+    }
   }
 
   async get(user: AuthUser, id: string): Promise<TeamPerson> {

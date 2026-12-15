@@ -75,6 +75,16 @@ export class WorkspaceDirectoryController {
     return this.team.list(user);
   }
 
+  /** Declared before :id routes so "suggest" is not captured as an id. */
+  @Get('people/suggest')
+  async suggest(
+    @CurrentUser() user: AuthUser,
+    @Query('text') text?: string,
+  ) {
+    const people = await this.team.list(user);
+    return this.team.suggestOwners(people, text ?? '');
+  }
+
   @Post('people')
   createPerson(@CurrentUser() user: AuthUser, @Body() body: CreatePersonDto) {
     return this.team.create(user, body);
@@ -92,14 +102,5 @@ export class WorkspaceDirectoryController {
   @Delete('people/:id')
   deletePerson(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.team.remove(user, id);
-  }
-
-  @Get('people/suggest')
-  async suggest(
-    @CurrentUser() user: AuthUser,
-    @Query('text') text?: string,
-  ) {
-    const people = await this.team.list(user);
-    return this.team.suggestOwners(people, text ?? '');
   }
 }

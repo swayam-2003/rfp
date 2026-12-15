@@ -8,6 +8,7 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
+// IsArray used for libraryPairs / tags
 
 export class UploadedRequirementDto {
   @ApiProperty({ required: false })
@@ -37,6 +38,36 @@ export class UploadedRequirementDto {
   @IsOptional()
   @IsString()
   sheet?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  answer?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  compliance?: string;
+}
+
+export class LibraryPairDto {
+  @ApiProperty()
+  @IsString()
+  q!: string;
+
+  @ApiProperty()
+  @IsString()
+  a!: string;
+
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  tags?: string[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  section?: string;
 }
 
 export class CreateRfpFromUploadDto {
@@ -65,11 +96,63 @@ export class CreateRfpFromUploadDto {
   @IsString()
   summary?: string;
 
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  segment?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  value?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  emd?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  issueDate?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  preBidDate?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  mode?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  contact?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  validity?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsObject()
+  card?: Record<string, unknown>;
+
   @ApiProperty({ type: [UploadedRequirementDto] })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => UploadedRequirementDto)
   requirements!: UploadedRequirementDto[];
+
+  @ApiProperty({ required: false, type: [LibraryPairDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LibraryPairDto)
+  libraryPairs?: LibraryPairDto[];
 
   @ApiProperty({ required: false })
   @IsOptional()

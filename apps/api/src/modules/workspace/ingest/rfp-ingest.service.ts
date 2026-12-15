@@ -21,23 +21,100 @@ export class RfpIngestService {
     const lower = name.toLowerCase();
     if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
       const workbook = await parseExcelBuffer(file.buffer, name);
-      return { kind: 'excel' as const, ...workbook };
+      // Excel rows → try AI enrichment for Q/A split when user present
+      if (user && workbook.requirements.length) {
+        try {
+          const asText = workbook.requirements
+            .slice(0, 120)
+            .map(
+              (r, i) =>
+                `${i + 1}. [${r.ref || ''}] ${r.section || ''} :: ${r.text}`,
+            )
+            .join('\n');
+          const extracted = await this.aiCompletion.extractRfpDocument(
+            user,
+            name,
+            asText,
+          );
+          if (extracted.requirements.length >= workbook.requirements.length * 0.5) {
+            return {
+              kind: 'excel' as const,
+              fileName: name,
+              card: extracted.card,
+              libraryPairs: extracted.libraryPairs,
+              requirements: extracted.requirements.map((row, index) => ({
+                ref: row.ref,
+                section: row.section,
+                text: row.text,
+                mandatory: row.mandatory,
+                answer: row.answer,
+                compliance: row.compliance,
+                row: index + 1,
+                sheet: 'ai',
+              })),
+              previewRows: extracted.requirements
+                .slice(0, 4)
+                .map((r) => r.text),
+            };
+          }
+        } catch {
+          // fall through to raw excel parse
+        }
+      }
+      const requirements = workbook.requirements.map((r) => ({
+        ...r,
+        answer: r.answer ?? '',
+        compliance: r.compliance ?? '',
+      }));
+      const libraryPairs = requirements
+        .filter((r) => (r.answer ?? '').trim().length >= 12)
+        .map((r) => ({
+          q: r.text,
+          a: String(r.answer).trim(),
+          tags: [r.section, 'from RFP'].filter(Boolean),
+          section: r.section,
+        }));
+      return {
+        kind: 'excel' as const,
+        fileName: name,
+        card: {},
+        libraryPairs,
+        requirements,
+        previewRows: workbook.previewRows,
+      };
     }
+
     const text = await extractUploadText(file);
-    let requirements = heuristicRequirementsFromText(text);
-    if (user && requirements.length < 5 && text.length > 400) {
+    let requirements = heuristicRequirementsFromText(text).map((r) => ({
+      ...r,
+      answer: '',
+      compliance: '',
+    }));
+    let card: Record<string, string> = {};
+    let libraryPairs: Array<{
+      q: string;
+      a: string;
+      tags: string[];
+      section: string;
+    }> = [];
+
+    if (user && text.length > 200) {
       try {
-        const extracted = await this.aiCompletion.extractRequirementsFromText(
+        const extracted = await this.aiCompletion.extractRfpDocument(
           user,
           name,
           text,
         );
-        if (extracted.length > requirements.length) {
-          requirements = extracted.map((row, index) => ({
-            ref: row.ref ?? '',
-            section: row.section ?? '',
+        card = extracted.card;
+        libraryPairs = extracted.libraryPairs;
+        if (extracted.requirements.length) {
+          requirements = extracted.requirements.map((row, index) => ({
+            ref: row.ref,
+            section: row.section,
             text: row.text,
-            mandatory: Boolean(row.mandatory),
+            mandatory: row.mandatory,
+            answer: row.answer,
+            compliance: row.compliance,
             row: index + 1,
             sheet: 'ai',
           }));
@@ -46,9 +123,12 @@ export class RfpIngestService {
         // keep heuristic results
       }
     }
+
     return {
       kind: 'text' as const,
       fileName: name,
+      card,
+      libraryPairs,
       requirements,
       previewRows: requirements.slice(0, 4).map((r) => r.text),
     };
@@ -62,10 +142,20 @@ export class RfpIngestService {
         tenderNo: dto.tenderNo,
         dueDate: dto.dueDate,
         summary: dto.summary,
+        segment: dto.segment,
+        value: dto.value,
+        emd: dto.emd,
+        issueDate: dto.issueDate,
+        preBidDate: dto.preBidDate,
+        mode: dto.mode,
+        contact: dto.contact,
+        validity: dto.validity,
+        ...(dto.card ?? {}),
       },
       deal: dto.deal,
       sourceFile: dto.sourceFile,
       requirements: dto.requirements,
+      libraryPairs: dto.libraryPairs,
     });
   }
 }

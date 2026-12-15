@@ -16,6 +16,8 @@ export type ParsedRequirementRow = {
   mandatory: boolean;
   row: number;
   sheet: string;
+  answer?: string;
+  compliance?: string;
 };
 
 export type ParsedWorkbook = {
@@ -42,20 +44,28 @@ function guessMap(headerRow: ExcelJS.Row): SheetColumnMap {
     'description',
     'scope',
     'spec',
-    'compliance',
     'capability',
     'feature',
     'statement',
   ]);
   const ref = find(['ref', 's.no', 'sr', 'clause', 'item']);
   const section = find(['section', 'module', 'category', 'area']);
+  const compliance = find(['compliance', 'complies', 'status']);
+  const response = find([
+    'response',
+    'answer',
+    'vendor response',
+    'our response',
+    'remarks',
+    'comment',
+  ]);
   return {
     header: Math.max(0, headerRow.number - 1),
     text: text >= 0 ? text : 0,
     ref: ref >= 0 ? ref : -1,
     section: section >= 0 ? section : -1,
-    compliance: -1,
-    response: -1,
+    compliance: compliance >= 0 ? compliance : -1,
+    response: response >= 0 ? response : -1,
   };
 }
 
@@ -78,6 +88,10 @@ function sheetRequirements(
       lastSection = text;
       return;
     }
+    const answer =
+      map.response >= 0 ? String(values[map.response] ?? '').trim() : '';
+    const compliance =
+      map.compliance >= 0 ? String(values[map.compliance] ?? '').trim() : '';
     reqs.push({
       ref: map.ref >= 0 ? String(values[map.ref] ?? '').trim() : '',
       section: section || lastSection,
@@ -85,6 +99,8 @@ function sheetRequirements(
       mandatory: /\b(shall|must|mandatory)\b/i.test(text),
       row: rowNumber,
       sheet: sheet.name,
+      answer,
+      compliance,
     });
   });
   return reqs;

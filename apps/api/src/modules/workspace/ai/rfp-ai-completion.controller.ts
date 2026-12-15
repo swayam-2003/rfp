@@ -3,6 +3,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/types/auth-user';
+import { StudioPermissionService } from '../access/studio-permission.service';
+import { WorkspaceAccessService } from '../access/workspace-access.service';
 import { RfpWorkspaceService } from '../rfp-workspace/rfp-workspace.service';
 import { AiCompletionRequestDto } from './dto/ai-completion-request.dto';
 import { RfpAiCompletionService } from './rfp-ai-completion.service';
@@ -14,6 +16,8 @@ export class RfpAiCompletionController {
   constructor(
     private readonly completion: RfpAiCompletionService,
     private readonly workspace: RfpWorkspaceService,
+    private readonly permissions: StudioPermissionService,
+    private readonly access: WorkspaceAccessService,
   ) {}
 
   @Post('complete')
@@ -59,6 +63,12 @@ export class RfpAiCompletionController {
     @Param('rfpId') rfpId: string,
     @Param('requirementId') requirementId: string,
   ) {
+    const isAssignee = await this.access.isAssigneeForRequirement(
+      user,
+      rfpId,
+      requirementId,
+    );
+    await this.permissions.assertCan(user, 'answer.draft', { isAssignee });
     const rfp = await this.workspace.getRfpById(user, rfpId);
     const requirements = await this.workspace.listRequirements(user, rfpId);
     const row = requirements.find((r) => r.id === requirementId);

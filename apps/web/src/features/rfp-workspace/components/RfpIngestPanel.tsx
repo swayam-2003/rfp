@@ -288,12 +288,6 @@ export function RfpIngestPanel() {
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
-            <ul className="max-h-32 space-y-1 overflow-y-auto text-xs text-muted-foreground">
-              {(preview.previewRows ??
-                preview.requirements.slice(0, 4).map((r) => r.text)).map((line) => (
-                <li key={line}>• {line.slice(0, 160)}</li>
-              ))}
-            </ul>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"

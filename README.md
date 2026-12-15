@@ -50,6 +50,19 @@ Or run both: `pnpm dev` from repo root.
 Use `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `apps/api/.env` (see `.env.example`).
 Optional: set `VITE_DEV_SEED_EMAIL` / `VITE_DEV_SEED_PASSWORD` in `apps/web/.env` for the dev login hint on the sign-in page.
 
+### Google sign-in (optional)
+
+Studio SSO is **Google only**. In `apps/api/.env`:
+
+```
+GOOGLE_OAUTH_CLIENT_ID=...
+GOOGLE_OAUTH_CLIENT_SECRET=...
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/api/v1/auth/oauth/google/callback
+WEB_URL=http://localhost:5173
+```
+
+Register the redirect URI in Google Cloud Console. After Google returns, the API redirects to `{WEB_URL}/auth/callback?exchange=…` and the web app exchanges that code for JWT tokens.
+
 Typography: add licensed `woff2` files under `assets/fonts/web`, then `pnpm --filter @rfp/web run fonts:sync`. See [assets/fonts/README.md](./assets/fonts/README.md).
 
 ## Scripts (root)

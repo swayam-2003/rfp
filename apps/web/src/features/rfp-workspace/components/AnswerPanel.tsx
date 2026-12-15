@@ -24,10 +24,12 @@ import {
   suggestOwners,
   type TeamPerson,
 } from '@/lib/studio/settings-api'
+import { requirementPreviewLine } from '@/features/rfp-workspace/lib/format-requirement-text'
 import {
-  requirementPreviewLine,
-  splitRequirementBlocks,
-} from '@/features/rfp-workspace/lib/format-requirement-text'
+  AnswerExportPreview,
+  QuestionCard,
+  StatusBadge,
+} from '@/features/rfp-workspace/components/answer-workspace-ui'
 import type { WorkspaceRequirement } from '@/lib/workspace/rfp-types'
 import { cn } from '@/lib/utils'
 
@@ -98,9 +100,9 @@ export function AnswerPanel({ rfpId, requirements, onUpdated }: AnswerPanelProps
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <ul
-          className="max-h-[36rem] space-y-1 overflow-y-auto rounded-lg border border-border bg-card p-1.5"
+          className="max-h-[40rem] space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-sm"
           data-tour="qlist"
         >
           {filtered.map((req) => (
@@ -108,25 +110,31 @@ export function AnswerPanel({ rfpId, requirements, onUpdated }: AnswerPanelProps
               <button
                 type="button"
                 className={cn(
-                  'w-full rounded-md border border-transparent px-2.5 py-2.5 text-left transition-colors hover:bg-muted/50',
-                  req.id === selected.id && 'border-primary/30 bg-primary/5',
+                  'w-full rounded-lg border border-transparent px-2.5 py-2.5 text-left transition-colors hover:bg-muted/40',
+                  req.id === selected.id &&
+                    'border-primary/40 bg-primary/8 shadow-sm ring-1 ring-primary/15',
                 )}
                 onClick={() => setSelectedId(req.id)}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="shrink-0 text-xs font-semibold text-foreground">
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                     {req.ref || `#${req.n ?? ''}`}
                   </span>
                   <StatusDot status={req.status} />
                 </div>
                 {req.section ? (
-                  <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {req.section}
                   </p>
                 ) : null}
-                <p className="mt-1 line-clamp-3 text-xs leading-snug text-muted-foreground">
-                  {requirementPreviewLine(req.text ?? '', 180)}
+                <p className="mt-1 line-clamp-2 text-xs font-medium leading-snug text-foreground">
+                  {requirementPreviewLine(req.text ?? '', 100)}
                 </p>
+                {req.answer?.trim() ? (
+                  <p className="mt-1.5 line-clamp-2 border-t border-border/50 pt-1.5 text-[11px] leading-snug text-muted-foreground">
+                    {requirementPreviewLine(req.answer, 90)}
+                  </p>
+                ) : null}
               </button>
             </li>
           ))}
@@ -156,46 +164,6 @@ function StatusDot({ status }: { status?: string }) {
       )}
       title={status ?? 'new'}
     />
-  )
-}
-
-function RequirementReader({ requirement }: { requirement: WorkspaceRequirement }) {
-  const blocks = splitRequirementBlocks(requirement.text ?? '')
-
-  return (
-    <div className="rounded-lg border border-border bg-muted/25">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 px-4 py-2.5">
-        <span className="text-sm font-semibold text-foreground">
-          {requirement.ref || requirement.id}
-        </span>
-        {requirement.mandatory ? (
-          <Badge variant="secondary" className="text-[10px] uppercase">
-            Mandatory
-          </Badge>
-        ) : null}
-        {requirement.section ? (
-          <span className="text-xs text-muted-foreground">{requirement.section}</span>
-        ) : null}
-        {requirement.sheet ? (
-          <span className="text-xs text-muted-foreground">· {requirement.sheet}</span>
-        ) : null}
-      </div>
-      <div className="sidebar-nav-scroll max-h-[min(22rem,45vh)] overflow-y-auto px-4 py-3">
-        {blocks.length > 1 ? (
-          <ol className="list-decimal space-y-3 pl-4 text-sm leading-relaxed text-foreground">
-            {blocks.map((block) => (
-              <li key={block.slice(0, 48)} className="whitespace-pre-wrap">
-                {block}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-            {requirement.text}
-          </p>
-        )}
-      </div>
-    </div>
   )
 }
 
@@ -307,38 +275,54 @@ function RequirementEditor({
 
   return (
     <div className="space-y-4" data-tour="editor">
-      <RequirementReader requirement={requirement} />
-
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{requirement.status ?? 'new'}</Badge>
+        <StatusBadge status={requirement.status} />
         {requirement.askId ? <Badge variant="secondary">SME ask open</Badge> : null}
+        {requirement.confidence ? (
+          <span className="text-xs text-muted-foreground">
+            AI confidence: {requirement.confidence}
+          </span>
+        ) : null}
       </div>
 
-      <div>
-        <label className="text-xs font-medium">Your answer</label>
-        <Textarea
-          className="mt-1 min-h-36 text-sm leading-relaxed"
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Draft your response to the buyer…"
+      <QuestionCard requirement={requirement} />
+
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-stretch">
+        <AnswerExportPreview
+          requirement={requirement}
+          answer={answer}
+          compliance={compliance}
         />
+        <section className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Edit answer
+          </label>
+          <Textarea
+            className="mt-2 min-h-[14rem] flex-1 resize-y border-border/80 bg-background font-normal text-[0.9375rem] leading-7"
+            value={answer}
+            disabled={!canEditAnswer}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="Write a clear, buyer-ready response. Line breaks are preserved in export."
+          />
+          <div className="mt-3">
+            <label className="text-xs font-medium text-muted-foreground">Compliance</label>
+            <Select value={compliance} onValueChange={setCompliance} disabled={!canEditAnswer}>
+              <SelectTrigger className="mt-1 cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {COMPLIANCE_OPTIONS.map((opt) => (
+                  <SelectItem key={opt} value={opt} className="cursor-pointer">
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </section>
       </div>
-      <div>
-        <label className="text-xs font-medium">Compliance</label>
-        <Select value={compliance} onValueChange={setCompliance}>
-          <SelectTrigger className="mt-1 cursor-pointer">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {COMPLIANCE_OPTIONS.map((opt) => (
-              <SelectItem key={opt} value={opt} className="cursor-pointer">
-                {opt}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex flex-wrap gap-2">
+
+      <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/15 px-4 py-3">
         {canDraft ? (
           <Button
             type="button"

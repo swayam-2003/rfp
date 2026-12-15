@@ -6,6 +6,8 @@ import { WorkspaceBackupController } from './admin/workspace-backup.controller';
 import { WorkspaceBackupService } from './admin/workspace-backup.service';
 import { RfpAiCompletionController } from './ai/rfp-ai-completion.controller';
 import { RfpAiCompletionService } from './ai/rfp-ai-completion.service';
+import { StudioPermissionGuard } from './access/studio-permission.guard';
+import { StudioPermissionService } from './access/studio-permission.service';
 import { WorkspaceAccessService } from './access/workspace-access.service';
 import { AuditTrailController } from './audit/audit-trail.controller';
 import { BlobStorageController } from './blobs/blob-storage.controller';
@@ -53,6 +55,8 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
   providers: [
     DocumentStoreService,
     DocumentSyncService,
+    StudioPermissionService,
+    StudioPermissionGuard,
     WorkspaceAccessService,
     BlobStorageService,
     WorkspaceDataBootstrap,
@@ -73,6 +77,7 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
     DocumentStoreService,
     DocumentRecordRepository,
     WorkspaceAccessService,
+    StudioPermissionService,
     RfpWorkspaceService,
   ],
 })

@@ -141,9 +141,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     try {
       const result = await assessRfp(rfpId, getAccessToken())
       setAssessment(result)
-      await patchRfpHeader(rfpId, { assessment: result }, getAccessToken())
       toast.success('Assessment complete')
-      onUpdated()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Assessment failed')
     } finally {
@@ -169,16 +167,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           .filter(Boolean)
           .join('\n')
       setApproach(text)
-      await patchRfpHeader(
-        rfpId,
-        {
-          approach: result,
-          approachEmphasis: result.emphasis ?? '',
-        },
-        getAccessToken(),
-      )
       toast.success('Approach suggested')
-      onUpdated()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Suggestion failed')
     } finally {
@@ -210,11 +199,6 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           const regret = await decideRegret(rfpId, getAccessToken())
           if (regret.letter) {
             setRegretLetter(regret.letter)
-            await patchRfpHeader(
-              rfpId,
-              { regretLetter: regret.letter },
-              getAccessToken(),
-            )
           }
         } catch {
           /* regret letter is optional */

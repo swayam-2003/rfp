@@ -89,12 +89,7 @@ export function RfpIngestPanel() {
       if (mode === 'assess' || mode === 'draft') {
         setStatus('Scoring Go / No-Go with Knowledge hub…')
         try {
-          const assessment = await assessRfp(created.id, getAccessToken())
-          await patchRfpHeader(
-            created.id,
-            { assessment },
-            getAccessToken(),
-          )
+          await assessRfp(created.id, getAccessToken())
         } catch {
           toast.error('RFP created, but assessment failed — run Assess on Qualify')
         }

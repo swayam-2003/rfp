@@ -22,6 +22,8 @@ Emit one JSON object per:
 - Eligibility / pre-qualification criterion
 - Annexure item that needs a response or compliance statement
 
+When several annexures or workbooks are uploaded (compliance vs submission vs draft), treat each as its own matrix: keep every clause even if wording matches another annexure; use "section" to carry the annexure or sheet name.
+
 Large government / PSU tenders (e.g. State SOC, ITSM, security operations) often look like:
 - ref: D16.3.1.1 | section: "10.3 ITSM - Helpdesk/Service Desk Management" | mandatory + Technical
 - Long paragraph listing certificates, ITIL practices, SLAs, or evidence at bid time — keep the FULL paragraph in "text"

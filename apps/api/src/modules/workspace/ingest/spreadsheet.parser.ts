@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import {
+  dedupeRequirementsBySource,
   expandOversizedRequirements,
   extractLeadingRef,
   splitNumberedRequirementText,
@@ -262,7 +263,10 @@ export async function parseExcelBuffer(
     requirements.push(...sheetRequirements(sheet, m));
   }
 
-  const deduped = expandOversizedRequirements(requirements);
+  const deduped = dedupeRequirementsBySource(
+    expandOversizedRequirements(requirements),
+    (row) => row.sheet ?? '',
+  );
   const previewRows = deduped.slice(0, 4).map((r) => r.text);
 
   return {

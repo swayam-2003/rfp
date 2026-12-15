@@ -6,8 +6,10 @@ import { RfpWorkspaceService } from '../rfp-workspace/rfp-workspace.service';
 import { CreateRfpFromUploadDto } from './dto/create-rfp-from-upload.dto';
 import {
   dedupeRequirements,
+  dedupeRequirementsBySource,
   expandOversizedRequirements,
   looksLumpedRequirements,
+  sourceScopeForMergedRow,
 } from './requirement-split.util';
 import { isMeaningfulBidderAnswer } from '../core/vendor-answer.util';
 import type { RfpCardFields } from './workbook-card.extract';
@@ -98,17 +100,19 @@ export class RfpIngestService {
       libraryPairs.push(...(result.libraryPairs ?? []));
       const fileLabel = result.fileName.replace(/\.[^.]+$/, '');
       for (const row of result.requirements) {
+        const sheetName = row.sheet?.trim() || 'main';
         requirements.push({
           ...row,
-          section: row.section?.trim()
-            ? row.section
-            : fileLabel,
-          sheet: row.sheet ?? fileLabel,
+          section: row.section?.trim() ? row.section : fileLabel,
+          sheet: `${fileLabel}::${sheetName}`,
         });
       }
     }
 
-    const mergedReqs = dedupeRequirements(expandOversizedRequirements(requirements));
+    const mergedReqs = dedupeRequirementsBySource(
+      requirements,
+      sourceScopeForMergedRow,
+    );
     return {
       kind: results.some((r) => r.kind === 'excel') ? 'excel' : 'text',
       fileName: results.map((r) => r.fileName).join(', '),
@@ -145,7 +149,16 @@ export class RfpIngestService {
       section: string;
     }> = [];
 
-    if (user && excelReqs.length < 8) {
+    const dataRowEstimate = workbook.sheets.reduce(
+      (sum, s) => sum + Math.max(0, s.rowCount - 3),
+      0,
+    );
+    const sparseMatrix =
+      excelReqs.length < 40 &&
+      dataRowEstimate > 80 &&
+      excelReqs.length * 5 < dataRowEstimate;
+
+    if (user && (excelReqs.length < 8 || sparseMatrix)) {
       const asText = excelReqs
         .slice(0, 250)
         .map((r, i) => `${i + 1}. [${r.ref || ''}] ${r.section || ''} :: ${r.text}`)

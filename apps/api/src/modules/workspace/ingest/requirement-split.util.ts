@@ -145,14 +145,44 @@ export function extractLeadingRef(text: string): string {
   return '';
 }
 
+function normalizeDedupeText(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 export function dedupeRequirements<T extends RequirementLike>(rows: T[]): T[] {
   const seen = new Set<string>();
   return rows.filter((row) => {
-    const key = row.text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 160);
+    const key = normalizeDedupeText(row.text).slice(0, 160);
     if (key.length < 8 || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+/** Drop duplicates within one workbook; never collapse the same clause across files. */
+export function dedupeRequirementsBySource<T extends RequirementLike>(
+  rows: T[],
+  sourceOf: (row: T) => string,
+): T[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const text = normalizeDedupeText(row.text);
+    if (text.length < 8) return false;
+    const scope = sourceOf(row).trim();
+    const ref = (row.ref ?? '').trim().toLowerCase();
+    const rowIndex = row.row != null ? String(row.row) : '';
+    const key = `${scope}\0${ref}\0${rowIndex}\0${text.slice(0, 200)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function sourceScopeForMergedRow(row: RequirementLike): string {
+  const sheet = (row.sheet ?? '').trim();
+  if (sheet.includes('::')) return sheet;
+  const section = (row.section ?? '').trim();
+  return sheet || section || 'unknown';
 }
 
 /** One clause for AI draft when the stored row still contains a long blob. */

@@ -118,10 +118,16 @@ export class RfpAiCompletionController {
       requirementsSample: sampleLines,
       sampleCount: Math.min(15, reqRows.length),
     });
-    await this.workspace.patchRfp(user, rfpId, {
+    const patch: Record<string, unknown> = {
       assessment,
       assessedAt: Date.now(),
-    });
+    };
+    const goDecision = String(rfp['goDecision'] ?? '').trim();
+    const stage = String(rfp['stage'] ?? '');
+    if (!goDecision && stage !== 'Won' && stage !== 'Lost' && stage !== 'No Go') {
+      patch.stage = 'Qualify';
+    }
+    await this.workspace.patchRfp(user, rfpId, patch);
     return assessment;
   }
 

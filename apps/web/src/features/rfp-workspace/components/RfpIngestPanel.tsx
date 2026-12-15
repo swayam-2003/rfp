@@ -118,6 +118,12 @@ export function RfpIngestPanel() {
         getAccessToken(),
       )
 
+      await patchRfpHeader(
+        created.id,
+        { stage: 'Qualify' },
+        getAccessToken(),
+      )
+
       if (mode === 'assess' || mode === 'draft') {
         setStatus('Scoring Go / No-Go…')
         try {

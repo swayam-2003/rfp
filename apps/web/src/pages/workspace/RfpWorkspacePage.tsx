@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -11,7 +12,14 @@ import { QualifyPanel } from '@/features/rfp-workspace/components/QualifyPanel'
 import { ReviewSignoffPanel } from '@/features/rfp-workspace/components/ReviewSignoffPanel'
 import { CircleHelp } from 'lucide-react'
 import { helpArticleForWorkspaceStep } from '@/content/help'
+import { toast } from '@/components/ui/toast'
+import { useAuth } from '@/context/auth-context'
+import { patchRfpHeader } from '@/features/rfp-workspace/api/rfp-workspace-api'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
+import {
+  canSyncStageFromWorkspace,
+  pipelineStageForWorkspaceStep,
+} from '@/lib/workspace/workspace-step-stages'
 import type {
   RfpWorkspaceStep,
   WorkspaceRequirement,
@@ -27,6 +35,8 @@ const STEPS: { id: RfpWorkspaceStep; label: string }[] = [
 ]
 
 export function RfpWorkspacePage() {
+  const { getAccessToken } = useAuth()
+  const [savingPipeline, setSavingPipeline] = useState(false)
   const { id, step = 'qualify' } = useParams<{
     id: string
     step?: RfpWorkspaceStep
@@ -59,6 +69,26 @@ export function RfpWorkspacePage() {
   const approved = rfp.stats?.approved ?? 0
   const total = rfp.stats?.total ?? requirements.length
   const needs = rfp.stats?.needs ?? Math.max(0, total - approved)
+  const pipelineStage = pipelineStageForWorkspaceStep(activeStep)
+
+  async function saveToPipeline() {
+    setSavingPipeline(true)
+    try {
+      const stage = pipelineStageForWorkspaceStep(activeStep)
+      if (!canSyncStageFromWorkspace(rfp.stage)) {
+        toast.info('This RFP is closed — pipeline stage was not changed')
+        refreshAll()
+        return
+      }
+      await patchRfpHeader(id, { stage }, getAccessToken())
+      refreshAll()
+      toast.success(`Saved · sits in ${stage} on the pipeline`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save')
+    } finally {
+      setSavingPipeline(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -68,27 +98,44 @@ export function RfpWorkspacePage() {
             title={rfp.buyer || rfp.title || 'RFP workspace'}
             description={rfp.title && rfp.buyer ? rfp.title : (rfp.summary ?? '')}
             actions={
-              stepGuide ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
                   size="sm"
-                  className="gap-1.5"
-                  asChild
+                  disabled={savingPipeline}
+                  onClick={() => void saveToPipeline()}
                 >
-                  <Link to={`/help?doc=${stepGuide.id}`} title={stepGuide.title}>
-                    <CircleHelp className="h-4 w-4" aria-hidden />
-                    Step guide
-                  </Link>
+                  {savingPipeline ? 'Saving…' : 'Save'}
                 </Button>
-              ) : null
+                <Button type="button" size="sm" variant="outline" asChild>
+                  <Link to="/">Pipeline</Link>
+                </Button>
+                {stepGuide ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5"
+                    asChild
+                  >
+                    <Link to={`/help?doc=${stepGuide.id}`} title={stepGuide.title}>
+                      <CircleHelp className="h-4 w-4" aria-hidden />
+                      Step guide
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             }
           />
           <div className="mt-2 flex flex-wrap gap-2">
             {rfp.dueDate ? (
               <Badge variant="outline">Due {rfp.dueDate}</Badge>
             ) : null}
-            {rfp.stage ? <Badge variant="secondary">{rfp.stage}</Badge> : null}
+            {rfp.stage ? (
+              <Badge variant="secondary">{rfp.stage}</Badge>
+            ) : (
+              <Badge variant="outline">{pipelineStage}</Badge>
+            )}
             {rfp.goDecision ? (
               <Badge variant="outline">{rfp.goDecision}</Badge>
             ) : null}

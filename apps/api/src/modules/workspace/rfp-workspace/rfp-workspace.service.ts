@@ -4,7 +4,11 @@ import { StudioPermissionService } from '../access/studio-permission.service';
 import { WorkspaceAccessService } from '../access/workspace-access.service';
 import { calculateRfpProgress } from '../core/rfp-progress.calculator';
 import { generateEntityId, requirementDocumentId } from '../core/entity-id.generator';
-import { WorkspaceCollections, requirementsCollectionPath } from '../core/workspace-collections';
+import {
+  WorkspaceCollections,
+  requirementsCollectionPath,
+  rfpFilesCollectionPath,
+} from '../core/workspace-collections';
 import { DocumentStoreService } from '../document-store/document-store.service';
 import { KnowledgeCaptureService } from './knowledge-capture.service';
 import { RfpProgressService } from './rfp-progress.service';
@@ -81,6 +85,24 @@ export class RfpWorkspaceService {
       updatedAt: Date.now(),
     });
     return this.getRfpById(user, rfpId);
+  }
+
+  async deleteRfp(user: AuthUser, rfpId: string) {
+    await this.permissions.assertCan(user, 'rfp.manage');
+    const doc = await this.store.readDocument(user, WorkspaceCollections.rfps, rfpId);
+    if (!doc.exists) throw new NotFoundException('RFP not found');
+    const nestedPaths = [
+      requirementsCollectionPath(rfpId),
+      rfpFilesCollectionPath(rfpId),
+    ];
+    for (const path of nestedPaths) {
+      const rows = await this.store.listCollection(user, path);
+      await runInBatches(rows, WRITE_BATCH_SIZE, async (row) => {
+        await this.store.writeDocument(user, 'delete', path, row.id);
+      });
+    }
+    await this.store.writeDocument(user, 'delete', WorkspaceCollections.rfps, rfpId);
+    return { ok: true, id: rfpId };
   }
 
   async patchRequirement(

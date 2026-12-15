@@ -73,6 +73,13 @@ export async function patchRfpHeader(
   })
 }
 
+export async function deleteRfp(rfpId: string, token: string | null) {
+  return apiRequest<{ ok: true; id: string }>(`/workspace/rfps/${rfpId}`, {
+    method: 'DELETE',
+    token,
+  })
+}
+
 export async function patchRequirement(
   rfpId: string,
   requirementId: string,

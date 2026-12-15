@@ -17,6 +17,11 @@ import {
 } from '@/lib/workspace/pipeline-stages'
 import type { WorkspaceRfp } from '@/lib/workspace/rfp-types'
 import { cn } from '@/lib/utils'
+import {
+  openPipelineCardContextMenu,
+  PipelineCardMenu,
+  type MenuAnchor,
+} from '@/features/pipeline/PipelineCardMenu'
 
 type PipelineKanbanProps = {
   rfps: WorkspaceRfp[]
@@ -130,6 +135,7 @@ export function PipelineKanban({ rfps, onUpdated, className }: PipelineKanbanPro
                     key={rfp.id}
                     rfp={rfp}
                     draggingRef={draggingRef}
+                    onUpdated={onUpdated}
                     onDragStart={() => setDragRfpId(rfp.id)}
                     onDragEnd={() => {
                       setDragRfpId(null)
@@ -182,15 +188,18 @@ export function PipelineKanban({ rfps, onUpdated, className }: PipelineKanbanPro
 function PipelineCard({
   rfp,
   draggingRef,
+  onUpdated,
   onDragStart,
   onDragEnd,
 }: {
   rfp: WorkspaceRfp
   draggingRef: React.MutableRefObject<boolean>
+  onUpdated?: () => void
   onDragStart: () => void
   onDragEnd: () => void
 }) {
   const navigate = useNavigate()
+  const [menu, setMenu] = useState<MenuAnchor | null>(null)
   const stats = rfp.stats ?? {}
   const pct = stats.total ? Math.round(((stats.approved ?? 0) / stats.total) * 100) : 0
   const due = daysLeftLabel(rfp.dueDate)
@@ -202,7 +211,8 @@ function PipelineCard({
       role="button"
       tabIndex={0}
       draggable
-      className="cursor-grab rounded-md border border-border bg-card p-2 text-sm shadow-sm active:cursor-grabbing hover:border-primary/40 hover:bg-muted/30"
+      className="group/pipeline-card relative cursor-grab rounded-md border border-border bg-card p-2 pr-7 text-sm shadow-sm active:cursor-grabbing hover:border-primary/40 hover:bg-muted/30"
+      onContextMenu={(e) => openPipelineCardContextMenu(e, setMenu)}
       onDragStart={(e) => {
         draggingRef.current = true
         e.dataTransfer.setData('application/x-rfp-id', rfp.id)
@@ -221,6 +231,13 @@ function PipelineCard({
         }
       }}
     >
+      <PipelineCardMenu
+        rfp={rfp}
+        menu={menu}
+        onOpenMenu={setMenu}
+        onCloseMenu={() => setMenu(null)}
+        onDeleted={onUpdated}
+      />
       <div className="font-medium">{rfp.buyer ?? 'Unknown buyer'}</div>
       <div className="truncate text-xs text-muted-foreground">{rfp.title ?? ''}</div>
       {closed ? (

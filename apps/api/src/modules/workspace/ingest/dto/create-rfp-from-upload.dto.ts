@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  Allow,
   IsArray,
   IsBoolean,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -32,7 +34,13 @@ export class UploadedRequirementDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
+  @IsNumber()
   row?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  type?: string;
 
   @ApiProperty({ required: false })
   @IsOptional()
@@ -136,11 +144,13 @@ export class CreateRfpFromUploadDto {
   @IsString()
   validity?: string;
 
+  @Allow()
   @ApiProperty({ required: false })
   @IsOptional()
   @IsObject()
   card?: Record<string, unknown>;
 
+  @Allow()
   @ApiProperty({ type: [UploadedRequirementDto] })
   @IsArray()
   @ValidateNested({ each: true })

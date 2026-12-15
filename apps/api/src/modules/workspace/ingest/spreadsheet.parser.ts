@@ -8,6 +8,7 @@ import {
   buildWorkbookCardContext,
   extractCardFromWorkbook,
 } from './workbook-card.extract';
+import { normalizeVendorAnswer } from '../core/vendor-answer.util';
 
 export type SheetColumnMap = {
   headerRow: number;
@@ -185,8 +186,9 @@ function sheetRequirements(
       return;
     }
 
-    const answer =
-      map.response >= 0 ? (values[map.response] ?? '').trim() : '';
+    const answer = normalizeVendorAnswer(
+      map.response >= 0 ? (values[map.response] ?? '') : '',
+    );
     const compliance =
       map.compliance >= 0 ? (values[map.compliance] ?? '').trim() : '';
     const baseRef = map.ref >= 0 ? (values[map.ref] ?? '').trim() : '';

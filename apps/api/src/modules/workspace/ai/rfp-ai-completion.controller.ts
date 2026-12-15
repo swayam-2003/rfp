@@ -104,7 +104,19 @@ export class RfpAiCompletionController {
   ) {
     await this.permissions.assertCan(user, 'rfp.manage');
     const rfp = await this.workspace.getRfpById(user, rfpId);
-    const assessment = await this.completion.assessRfp(user, rfp);
+    const reqRows = await this.workspace.listRequirements(user, rfpId);
+    const sampleLines = reqRows
+      .slice(0, 15)
+      .map(
+        (row, i) =>
+          `${i + 1}. [${String(row.data?.section ?? '')}] ${String(row.data?.text ?? '').slice(0, 280)}`,
+      )
+      .join('\n');
+    const assessment = await this.completion.assessRfp(user, {
+      ...rfp,
+      requirementsSample: sampleLines,
+      sampleCount: Math.min(15, reqRows.length),
+    });
     await this.workspace.patchRfp(user, rfpId, {
       assessment,
       assessedAt: Date.now(),

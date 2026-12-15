@@ -9,6 +9,7 @@ import {
   expandOversizedRequirements,
   looksLumpedRequirements,
 } from './requirement-split.util';
+import { isMeaningfulBidderAnswer } from '../core/vendor-answer.util';
 import type { RfpCardFields } from './workbook-card.extract';
 import {
   heuristicRequirementsFromText,
@@ -166,7 +167,7 @@ export class RfpIngestService {
       libraryPairs.length > 0
         ? libraryPairs
         : rows
-            .filter((r) => r.answer.trim().length >= 12)
+            .filter((r) => isMeaningfulBidderAnswer(r.answer))
             .map((r) => ({
               q: r.text,
               a: r.answer,

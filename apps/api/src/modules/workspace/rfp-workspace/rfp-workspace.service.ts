@@ -8,6 +8,20 @@ import { WorkspaceCollections, requirementsCollectionPath } from '../core/worksp
 import { DocumentStoreService } from '../document-store/document-store.service';
 import { KnowledgeCaptureService } from './knowledge-capture.service';
 import { RfpProgressService } from './rfp-progress.service';
+import { isMeaningfulBidderAnswer } from '../core/vendor-answer.util';
+
+const WRITE_BATCH_SIZE = 24;
+
+async function runInBatches<T>(
+  items: T[],
+  batchSize: number,
+  run: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const slice = items.slice(i, i + batchSize);
+    await Promise.all(slice.map((item, j) => run(item, i + j)));
+  }
+}
 
 export type CreateRfpPayload = {
   card: Record<string, unknown>;
@@ -124,50 +138,49 @@ export class RfpWorkspaceService {
       checklist: [],
     };
     await this.store.writeDocument(user, 'set', WorkspaceCollections.rfps, rfpId, header);
-    await Promise.all(
-      input.requirements.map(async (row, index) => {
-        const answer = String(row.answer ?? '').trim();
-        const compliance = String(row.compliance ?? '').trim();
-        const status = answer.length >= 12 ? 'draft' : 'new';
-        const reqId = requirementDocumentId(index);
-        await this.store.writeDocument(
-          user,
-          'set',
-          requirementsCollectionPath(rfpId),
-          reqId,
-          {
-            n: index + 1,
-            ref: row.ref ?? '',
-            section: row.section ?? '',
-            text: String(row.text).slice(0, 6000),
-            type: String(row.type ?? '').slice(0, 40),
-            mandatory: Boolean(row.mandatory),
-            row: row.row ?? null,
-            sheet: row.sheet ?? '',
-            answer: answer.slice(0, 4000),
-            compliance,
-            confidence: '',
-            status,
-          },
-        );
-        if (answer.length >= 12) {
-          await this.knowledge.upsertLibraryPair(user, {
-            id: `${rfpId}-${reqId}`,
-            q: String(row.text).slice(0, 1500),
-            a: answer.slice(0, 4000),
-            tags: [
-              String(input.card.segment ?? ''),
-              String(row.section ?? ''),
-              'from RFP',
-            ].filter(Boolean),
-            section: String(row.section ?? ''),
-            buyer: String(input.card.buyer ?? ''),
-            compliance,
-            rfpId,
-          });
-        }
-      }),
-    );
+    await runInBatches(input.requirements, WRITE_BATCH_SIZE, async (row, index) => {
+      const answer = String(row.answer ?? '').trim();
+      const compliance = String(row.compliance ?? '').trim();
+      const hasAnswer = isMeaningfulBidderAnswer(answer);
+      const status = hasAnswer ? 'draft' : 'new';
+      const reqId = requirementDocumentId(index);
+      await this.store.writeDocument(
+        user,
+        'set',
+        requirementsCollectionPath(rfpId),
+        reqId,
+        {
+          n: index + 1,
+          ref: row.ref ?? '',
+          section: row.section ?? '',
+          text: String(row.text).slice(0, 6000),
+          type: String(row.type ?? '').slice(0, 40),
+          mandatory: Boolean(row.mandatory),
+          row: row.row ?? null,
+          sheet: row.sheet ?? '',
+          answer: hasAnswer ? answer.slice(0, 4000) : '',
+          compliance,
+          confidence: '',
+          status,
+        },
+      );
+      if (hasAnswer) {
+        await this.knowledge.upsertLibraryPair(user, {
+          id: `${rfpId}-${reqId}`,
+          q: String(row.text).slice(0, 1500),
+          a: answer.slice(0, 4000),
+          tags: [
+            String(input.card.segment ?? ''),
+            String(row.section ?? ''),
+            'from RFP',
+          ].filter(Boolean),
+          section: String(row.section ?? ''),
+          buyer: String(input.card.buyer ?? ''),
+          compliance,
+          rfpId,
+        });
+      }
+    });
 
     for (const pair of input.libraryPairs ?? []) {
       const already = input.requirements.some(

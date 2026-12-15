@@ -4,6 +4,8 @@ import {
   Post,
   UploadedFile,
   UseInterceptors,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -29,6 +31,13 @@ export class RfpIngestController {
   }
 
   @Post('create')
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: false,
+      forbidNonWhitelisted: false,
+      transform: true,
+    }),
+  )
   createFromUpload(
     @CurrentUser() user: AuthUser,
     @Body() body: CreateRfpFromUploadDto,

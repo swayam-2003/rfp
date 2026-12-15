@@ -191,6 +191,7 @@ export class RfpAiCompletionService {
     organizationId: string,
     query: string,
     budget = 5_000,
+    maxRows = 120,
   ): Promise<{ chunks: KbChunk[]; packed: string }> {
     const rows = await this.documents.listDocuments(
       organizationId,
@@ -202,7 +203,6 @@ export class RfpAiCompletionService {
         .match(/[a-z0-9]{3,}/g)
         ?.filter((w) => w.length > 2) ?? [],
     );
-    // Pre-filter to the best ~120 matches so assess/draft stay fast with 1k+ library rows.
     const scored = rows
       .map((row) => {
         const q = String(row.data.q ?? '');
@@ -215,7 +215,7 @@ export class RfpAiCompletionService {
         return { q, a, score };
       })
       .sort((x, y) => y.score - x.score)
-      .slice(0, 120)
+      .slice(0, maxRows)
       .filter((row) => row.score > 0 || qTokens.size === 0);
     const library =
       scored.length > 0
@@ -657,7 +657,7 @@ Additional rules for partner briefs / capability matrices:
     const kbQuery = String(rfp.title ?? rfp.buyer ?? 'rfp');
     const [facts, kb] = await Promise.all([
       this.loadFacts(user.organizationId),
-      this.loadLibraryChunks(user.organizationId, kbQuery, 5_000),
+      this.loadLibraryChunks(user.organizationId, kbQuery, 3_500, 80),
     ]);
     const prompt = buildAssessPrompt({
       company: String(rfp.company ?? 'XpediOo'),

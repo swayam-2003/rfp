@@ -5,7 +5,8 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/types/auth-user';
 import { AppConfigService } from '../../../config/app-config.service';
 import { UsersService } from '../../users/users.service';
-import { WorkspaceAccessService } from '../access/workspace-access.service';
+import { StudioPermissionService } from '../access/studio-permission.service';
+import { TeamDirectoryService } from '../users/team-directory.service';
 
 @ApiTags('workspace')
 @Controller('workspace')
@@ -13,7 +14,8 @@ export class WorkspacePublicController {
   constructor(
     private readonly config: AppConfigService,
     private readonly users: UsersService,
-    private readonly access: WorkspaceAccessService,
+    private readonly permissions: StudioPermissionService,
+    private readonly team: TeamDirectoryService,
   ) {}
 
   @Public()
@@ -21,9 +23,14 @@ export class WorkspacePublicController {
   async readPublicConfig() {
     const count = await this.users.countActiveUsers();
     return {
-      ai: Boolean(this.config.ai.anthropicApiKey),
+      ai: Boolean(
+        this.config.ai.openaiApiKey ||
+          this.config.ai.openrouterApiKey ||
+          this.config.ai.anthropicApiKey,
+      ),
       signupOpen: this.config.allowSelfRegister,
       hasUsers: count > 0,
+      googleOAuth: Boolean(this.config.oauth.google.clientId),
     };
   }
 
@@ -31,12 +38,24 @@ export class WorkspacePublicController {
   @Get('me')
   async readCurrentUser(@CurrentUser() user: AuthUser) {
     const profile = await this.users.findById(user.userId);
-    const role = await this.access.resolveRole(user);
+    const session = await this.permissions.describeSession(user);
+    const linkedPersonId = await this.team.findLinkedPersonId(
+      user.organizationId,
+      user.userId,
+      profile?.email,
+    );
     return {
       id: user.userId,
       email: profile?.email ?? '',
       name: profile?.name ?? '',
-      role,
+      role: session.studioRole,
+      studioRole: session.studioRole,
+      roleLabel: session.roleLabel,
+      isAdmin: session.isAdmin,
+      mgmtMode: session.mgmtMode,
+      permissions: session.permissions,
+      canManageSettings: session.canManageSettings,
+      linkedPersonId: linkedPersonId ?? null,
     };
   }
 }

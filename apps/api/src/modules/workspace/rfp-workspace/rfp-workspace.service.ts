@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../../common/types/auth-user';
+import { StudioPermissionService } from '../access/studio-permission.service';
+import { WorkspaceAccessService } from '../access/workspace-access.service';
 import { calculateRfpProgress } from '../core/rfp-progress.calculator';
 import { generateEntityId, requirementDocumentId } from '../core/entity-id.generator';
 import { WorkspaceCollections, requirementsCollectionPath } from '../core/workspace-collections';
@@ -18,6 +20,15 @@ export type CreateRfpPayload = {
     mandatory?: boolean;
     row?: number;
     sheet?: string;
+    answer?: string;
+    compliance?: string;
+  }>;
+  /** Pre-parsed Answer library Q/A pairs from the upload (AI). */
+  libraryPairs?: Array<{
+    q: string;
+    a: string;
+    tags?: string[];
+    section?: string;
   }>;
 };
 
@@ -27,6 +38,8 @@ export class RfpWorkspaceService {
     private readonly store: DocumentStoreService,
     private readonly progress: RfpProgressService,
     private readonly knowledge: KnowledgeCaptureService,
+    private readonly permissions: StudioPermissionService,
+    private readonly access: WorkspaceAccessService,
   ) {}
 
   listRfps(user: AuthUser) {
@@ -47,6 +60,7 @@ export class RfpWorkspaceService {
   }
 
   async patchRfp(user: AuthUser, rfpId: string, patch: Record<string, unknown>) {
+    await this.permissions.assertCan(user, 'rfp.manage');
     await this.store.writeDocument(user, 'update', WorkspaceCollections.rfps, rfpId, {
       ...patch,
       updatedAt: Date.now(),
@@ -60,6 +74,16 @@ export class RfpWorkspaceService {
     requirementId: string,
     patch: Record<string, unknown>,
   ) {
+    const isAssignee = await this.access.isAssigneeForRequirement(
+      user,
+      rfpId,
+      requirementId,
+    );
+    if (patch.status === 'approved') {
+      await this.permissions.assertCan(user, 'answer.approve', { isAssignee });
+    } else {
+      await this.permissions.assertCan(user, 'answer.edit', { isAssignee });
+    }
     await this.store.writeDocument(
       user,
       'update',
@@ -75,6 +99,7 @@ export class RfpWorkspaceService {
   }
 
   async createRfpFromRequirements(user: AuthUser, input: CreateRfpPayload) {
+    await this.permissions.assertCan(user, 'rfp.create');
     const rfpId = generateEntityId();
     const summary = calculateRfpProgress(
       input.requirements.map(() => ({ status: 'new', answer: '' })),
@@ -99,12 +124,16 @@ export class RfpWorkspaceService {
     };
     await this.store.writeDocument(user, 'set', WorkspaceCollections.rfps, rfpId, header);
     await Promise.all(
-      input.requirements.map((row, index) =>
-        this.store.writeDocument(
+      input.requirements.map(async (row, index) => {
+        const answer = String(row.answer ?? '').trim();
+        const compliance = String(row.compliance ?? '').trim();
+        const status = answer.length >= 12 ? 'draft' : 'new';
+        const reqId = requirementDocumentId(index);
+        await this.store.writeDocument(
           user,
           'set',
           requirementsCollectionPath(rfpId),
-          requirementDocumentId(index),
+          reqId,
           {
             n: index + 1,
             ref: row.ref ?? '',
@@ -113,14 +142,53 @@ export class RfpWorkspaceService {
             mandatory: Boolean(row.mandatory),
             row: row.row ?? null,
             sheet: row.sheet ?? '',
-            answer: '',
-            compliance: '',
+            answer: answer.slice(0, 4000),
+            compliance,
             confidence: '',
-            status: 'new',
+            status,
           },
-        ),
-      ),
+        );
+        if (answer.length >= 12) {
+          await this.knowledge.upsertLibraryPair(user, {
+            id: `${rfpId}-${reqId}`,
+            q: String(row.text).slice(0, 1500),
+            a: answer.slice(0, 4000),
+            tags: [
+              String(input.card.segment ?? ''),
+              String(row.section ?? ''),
+              'from RFP',
+            ].filter(Boolean),
+            section: String(row.section ?? ''),
+            buyer: String(input.card.buyer ?? ''),
+            compliance,
+            rfpId,
+          });
+        }
+      }),
     );
+
+    for (const pair of input.libraryPairs ?? []) {
+      const already = input.requirements.some(
+        (r) =>
+          String(r.text).trim() === pair.q.trim() &&
+          String(r.answer ?? '').trim().length >= 12,
+      );
+      if (already || !pair.a?.trim()) continue;
+      await this.knowledge.upsertLibraryPair(user, {
+        q: pair.q,
+        a: pair.a,
+        tags: pair.tags?.length
+          ? pair.tags
+          : ([String(input.card.segment ?? ''), pair.section, 'from RFP'].filter(
+              Boolean,
+            ) as string[]),
+        section: pair.section,
+        buyer: String(input.card.buyer ?? ''),
+        rfpId,
+      });
+    }
+
+    await this.progress.refreshRfpProgress(user, rfpId);
     return { id: rfpId, ...header };
   }
 }

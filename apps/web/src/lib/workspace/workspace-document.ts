@@ -4,7 +4,6 @@ import type { WorkspaceDocument } from '@/lib/workspace/document-store-api'
 export function workspaceDocPayload(
   row: WorkspaceDocument | (Record<string, unknown> & { id?: string }),
 ): Record<string, unknown> {
-  const id = String(row.id ?? '')
   const nested = 'data' in row ? row.data : undefined
   if (
     nested &&

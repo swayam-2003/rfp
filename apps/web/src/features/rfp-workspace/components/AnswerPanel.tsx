@@ -278,11 +278,6 @@ function RequirementEditor({
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={requirement.status} />
         {requirement.askId ? <Badge variant="secondary">SME ask open</Badge> : null}
-        {requirement.confidence ? (
-          <span className="text-xs text-muted-foreground">
-            AI confidence: {requirement.confidence}
-          </span>
-        ) : null}
       </div>
 
       <QuestionCard requirement={requirement} />

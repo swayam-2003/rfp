@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '@/lib/api-config'
 import { apiRequest } from '@/lib/api-client'
+import { normalizeWorkspaceDocument } from '@/lib/workspace/workspace-document'
 
 export type WorkspaceDocument = { id: string; data: Record<string, unknown> }
 
@@ -8,7 +9,9 @@ export async function listDocumentsInCollection(
   token: string | null,
 ): Promise<WorkspaceDocument[]> {
   const q = new URLSearchParams({ path: collectionPath })
-  return apiRequest<WorkspaceDocument[]>(`/workspace/documents/list?${q}`, { token })
+  const raw = await apiRequest<unknown>(`/workspace/documents/list?${q}`, { token })
+  if (!Array.isArray(raw)) return []
+  return raw.map((row) => normalizeWorkspaceDocument(row))
 }
 
 export async function writeWorkspaceDocument(

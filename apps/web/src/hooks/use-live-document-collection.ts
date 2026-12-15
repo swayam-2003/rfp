@@ -5,6 +5,7 @@ import {
   listDocumentsInCollection,
   workspaceDocumentEventsUrl,
 } from '@/lib/workspace/document-store-api'
+import { workspaceDocPayload } from '@/lib/workspace/workspace-document'
 
 export function useLiveDocumentCollection<T extends { id: string }>(
   collectionPath: string,
@@ -17,14 +18,15 @@ export function useLiveDocumentCollection<T extends { id: string }>(
   const query = useQuery({
     queryKey: ['workspace', collectionPath],
     queryFn: async () => {
-      const rows = await listDocumentsInCollection(collectionPath, token)
+      const rows = await listDocumentsInCollection(collectionPath, getAccessToken())
       const mapper =
         map ??
         ((row: { id: string; data: Record<string, unknown> }) =>
-          ({ id: row.id, ...row.data }) as T)
-      return rows.map(mapper)
+          ({ id: row.id, ...workspaceDocPayload(row) }) as T)
+      return rows.map((row) => mapper(row))
     },
     enabled: isAuthenticated && collectionPath.length > 0,
+    staleTime: 30_000,
   })
 
   useEffect(() => {

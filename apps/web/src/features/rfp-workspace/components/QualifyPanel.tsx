@@ -1,11 +1,63 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
+import { useStudioSession } from '@/context/studio-session-context'
 import { patchRfpHeader } from '@/features/rfp-workspace/api/rfp-workspace-api'
 import type { WorkspaceRfp } from '@/lib/workspace/rfp-types'
+import { cn } from '@/lib/utils'
+
+const CARD_FIELDS: Array<{
+  key: keyof WorkspaceRfp | string
+  label: string
+  type?: 'date' | 'text'
+}> = [
+  { key: 'buyer', label: 'Buyer' },
+  { key: 'title', label: 'RFP title' },
+  { key: 'tenderNo', label: 'Tender / RFP no.' },
+  { key: 'segment', label: 'Segment' },
+  { key: 'value', label: 'Estimated value' },
+  { key: 'emd', label: 'EMD / bid security' },
+  { key: 'issueDate', label: 'Issue date', type: 'date' },
+  { key: 'preBidDate', label: 'Pre-bid query deadline', type: 'date' },
+  { key: 'dueDate', label: 'Submission deadline', type: 'date' },
+  { key: 'mode', label: 'Submission mode' },
+  { key: 'contact', label: 'Buyer contact' },
+  { key: 'validity', label: 'Bid validity' },
+]
+
+const SOURCE_TYPES = [
+  'Partner',
+  'Vendor',
+  'Sales team',
+  'Customer',
+  'Tender portal',
+  'Other',
+]
+
+const DEAL_FIELDS: Array<{
+  key: string
+  label: string
+  type?: 'sel'
+  opts?: string[]
+}> = [
+  { key: 'sourceType', label: 'Received from', type: 'sel', opts: SOURCE_TYPES },
+  { key: 'sourceName', label: 'Who exactly (name / organisation)' },
+  { key: 'competitors', label: 'Known competitors' },
+  { key: 'incumbent', label: 'Incumbent vendor' },
+  { key: 'partner', label: 'Partner / SI involved' },
+  {
+    key: 'relationship',
+    label: 'Relationship strength',
+    type: 'sel',
+    opts: ['New', 'Some contact', 'Strong'],
+  },
+  { key: 'budget', label: 'Budget signal' },
+  { key: 'dealNotes', label: 'Anything else sales knows' },
+]
 
 type QualifyPanelProps = {
   rfpId: string
@@ -15,70 +67,321 @@ type QualifyPanelProps = {
 
 export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
   const { getAccessToken } = useAuth()
-  const [goDecision, setGoDecision] = useState(rfp.goDecision ?? '')
+  const { can } = useStudioSession()
+  const canManage = can('rfp.manage')
+  const [card, setCard] = useState<Record<string, string>>({})
+  const [deal, setDeal] = useState<Record<string, string>>({})
   const [goReason, setGoReason] = useState(rfp.goReason ?? '')
+  const [vertical, setVertical] = useState(
+    String((rfp as { vertical?: string }).vertical ?? rfp.segment ?? ''),
+  )
+  const [complexity, setComplexity] = useState(
+    String((rfp as { complexity?: string }).complexity ?? 'Standard'),
+  )
+  const [saving, setSaving] = useState(false)
 
-  async function saveGo(decision: 'Go' | 'No Go') {
+  useEffect(() => {
+    const next: Record<string, string> = {}
+    for (const f of CARD_FIELDS) {
+      next[f.key] = String((rfp as Record<string, unknown>)[f.key] ?? '')
+    }
+    setCard(next)
+    const d = (rfp.deal ?? {}) as Record<string, string>
+    const dealNext: Record<string, string> = {}
+    for (const f of DEAL_FIELDS) {
+      dealNext[f.key] = String(d[f.key] ?? '')
+    }
+    setDeal(dealNext)
+    setGoReason(rfp.goReason ?? '')
+  }, [rfp])
+
+  async function persist(patch: Record<string, unknown>) {
+    if (!canManage) return
+    setSaving(true)
+    try {
+      await patchRfpHeader(rfpId, patch, getAccessToken())
+      onUpdated()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveCardField(key: string, value: string) {
+    setCard((c) => ({ ...c, [key]: value }))
+    await persist({ [key]: value })
+  }
+
+  async function saveDealField(key: string, value: string) {
+    const next = { ...deal, [key]: value }
+    setDeal(next)
+    await persist({ deal: next })
+  }
+
+  async function decide(decision: 'Go' | 'Go with partner' | 'No-Go') {
+    if (!goReason.trim()) {
+      toast.error('Add a reason for the decision')
+      return
+    }
     try {
       await patchRfpHeader(
         rfpId,
         {
           goDecision: decision,
-          goReason,
-          stage: decision === 'Go' ? 'Drafting' : 'No Go',
+          goReason: goReason.trim(),
+          stage: decision === 'No-Go' ? 'No Go' : 'Drafting',
+          decidedAt: Date.now(),
         },
         getAccessToken(),
       )
-      setGoDecision(decision)
-      toast.success(decision === 'Go' ? 'Marked Go — start drafting' : 'Marked No Go')
+      toast.success(`Marked ${decision}`)
       onUpdated()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Update failed')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Update failed')
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-2">
-        <Field label="Buyer" value={rfp.buyer ?? ''} />
-        <Field label="Due date" value={rfp.dueDate ?? ''} />
+    <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]" data-tour="qualify">
+      <div className="space-y-4">
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-semibold">Vertical and approach</h3>
+            <Button type="button" size="sm" variant="outline" disabled>
+              Suggest an approach
+            </Button>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Vertical"
+              value={vertical}
+              disabled={!canManage}
+              onChange={setVertical}
+              onBlur={() =>
+                void persist({ vertical, segment: vertical || card.segment })
+              }
+            />
+            <Field
+              label="Complexity"
+              value={complexity}
+              disabled={!canManage}
+              onChange={setComplexity}
+              onBlur={() => void persist({ complexity })}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-semibold">RFP card</h3>
+            <span className="text-xs text-muted-foreground">
+              Extracted automatically · edit anything, it saves itself
+            </span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {CARD_FIELDS.map((f) => (
+              <Field
+                key={f.key}
+                label={f.label}
+                type={f.type}
+                value={card[f.key] ?? ''}
+                disabled={!canManage || saving}
+                onChange={(v) => setCard((c) => ({ ...c, [f.key]: v }))}
+                onBlur={() => void saveCardField(f.key, card[f.key] ?? '')}
+              />
+            ))}
+          </div>
+          {(card.summary || rfp.summary) && (
+            <div className="mt-4">
+              <div className="text-xs font-medium text-muted-foreground">
+                What the buyer wants
+              </div>
+              <p className="mt-1 text-sm leading-relaxed">
+                {card.summary || rfp.summary}
+              </p>
+            </div>
+          )}
+          {canManage ? (
+            <div className="mt-3">
+              <label className="text-xs font-medium">Edit summary</label>
+              <Textarea
+                className="mt-1 min-h-20"
+                value={card.summary ?? rfp.summary ?? ''}
+                onChange={(e) =>
+                  setCard((c) => ({ ...c, summary: e.target.value }))
+                }
+                onBlur={() =>
+                  void saveCardField('summary', card.summary ?? '')
+                }
+              />
+            </div>
+          ) : null}
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <h3 className="text-base font-semibold">Deal context from sales</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {DEAL_FIELDS.map((f) =>
+              f.type === 'sel' ? (
+                <div key={f.key}>
+                  <label className="text-xs font-medium">{f.label}</label>
+                  <select
+                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+                    value={deal[f.key] ?? ''}
+                    disabled={!canManage}
+                    onChange={(e) => void saveDealField(f.key, e.target.value)}
+                  >
+                    <option value="" />
+                    {(f.opts ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  value={deal[f.key] ?? ''}
+                  disabled={!canManage}
+                  onChange={(v) => setDeal((d) => ({ ...d, [f.key]: v }))}
+                  onBlur={() => void saveDealField(f.key, deal[f.key] ?? '')}
+                />
+              ),
+            )}
+          </div>
+        </section>
       </div>
-      <div>
-        <label className="text-xs font-medium">Summary</label>
-        <Textarea className="mt-1 min-h-24" defaultValue={rfp.summary ?? ''} readOnly />
-      </div>
-      <div>
-        <label className="text-xs font-medium" htmlFor="go-reason">
-          Go / No-Go notes
-        </label>
-        <Textarea
-          id="go-reason"
-          className="mt-1"
-          value={goReason}
-          onChange={(e) => setGoReason(e.target.value)}
-          placeholder="Why bid or pass?"
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2" data-tour="gonogo">
-        <Button type="button" onClick={() => void saveGo('Go')}>
-          Go — draft answers
-        </Button>
-        <Button type="button" variant="outline" onClick={() => void saveGo('No Go')}>
-          No Go
-        </Button>
-        {goDecision ? (
-          <span className="text-sm text-muted-foreground">Decision: {goDecision}</span>
-        ) : null}
+
+      <div className="space-y-4">
+        <section
+          className="rounded-lg border border-border bg-card p-4"
+          data-tour="gonogo"
+        >
+          <h3 className="text-base font-semibold">Go / No-Go</h3>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Score fit from the RFP card and your knowledge hub, then record the
+            decision.
+          </p>
+          <Button type="button" className="mt-3" variant="secondary" disabled>
+            Assess this RFP
+          </Button>
+
+          <div className="mt-4 border-t border-border pt-4">
+            {rfp.goDecision ? (
+              <div className="space-y-3">
+                <div>
+                  <div className="text-xs text-muted-foreground">Decision</div>
+                  <div
+                    className={cn(
+                      'text-lg font-semibold',
+                      rfp.goDecision === 'No-Go'
+                        ? 'text-destructive'
+                        : 'text-emerald-700 dark:text-emerald-400',
+                    )}
+                  >
+                    {rfp.goDecision}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {rfp.goReason}
+                  </div>
+                </div>
+                {rfp.goDecision !== 'No-Go' ? (
+                  <Button type="button" className="w-full" asChild>
+                    <Link to={`/rfps/${rfpId}/workspace/answer`}>
+                      Go to answers →
+                    </Link>
+                  </Button>
+                ) : null}
+                {canManage ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      void persist({
+                        goDecision: '',
+                        goReason: '',
+                        stage: 'Qualify',
+                      })
+                    }
+                  >
+                    Change decision
+                  </Button>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium">
+                    Reason for the decision (required)
+                  </label>
+                  <Input
+                    className="mt-1"
+                    value={goReason}
+                    disabled={!canManage}
+                    onChange={(e) => setGoReason(e.target.value)}
+                    placeholder="e.g. Strong fit, eligible, value worth the effort"
+                  />
+                </div>
+                {canManage ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => void decide('Go')}>
+                      Go
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void decide('Go with partner')}
+                    >
+                      Go with partner
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void decide('No-Go')}
+                    >
+                      No-Go
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   )
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({
+  label,
+  value,
+  onChange,
+  onBlur,
+  disabled,
+  type = 'text',
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  onBlur?: () => void
+  disabled?: boolean
+  type?: 'text' | 'date'
+}) {
   return (
     <div>
       <label className="text-xs font-medium">{label}</label>
-      <Input className="mt-1" value={value} readOnly />
+      <Input
+        className="mt-1"
+        type={type}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+      />
     </div>
   )
 }

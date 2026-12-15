@@ -5,11 +5,34 @@ import { apiUpload } from '@/lib/api-upload'
 export type IngestParseResult = {
   kind: 'excel' | 'text'
   fileName: string
+  card?: {
+    buyer?: string
+    title?: string
+    tenderNo?: string
+    segment?: string
+    value?: string
+    emd?: string
+    issueDate?: string
+    dueDate?: string
+    preBidDate?: string
+    mode?: string
+    contact?: string
+    validity?: string
+    summary?: string
+  }
+  libraryPairs?: Array<{
+    q: string
+    a: string
+    tags?: string[]
+    section?: string
+  }>
   requirements: Array<{
     ref?: string
     section?: string
     text: string
     mandatory?: boolean
+    answer?: string
+    compliance?: string
   }>
   previewRows?: string[]
 }

@@ -7,8 +7,27 @@ export type WorkspaceRfp = {
   ownerId?: string
   kind?: string
   summary?: string
-  stats?: { total?: number; approved?: number; drafted?: number; needs?: number }
-  deal?: { sourceType?: string; sourceName?: string }
+  tenderNo?: string
+  segment?: string
+  value?: string
+  emd?: string
+  issueDate?: string
+  preBidDate?: string
+  mode?: string
+  contact?: string
+  validity?: string
+  vertical?: string
+  complexity?: string
+  stats?: {
+    total?: number
+    approved?: number
+    drafted?: number
+    needs?: number
+  }
+  deal?: Record<string, string | undefined> & {
+    sourceType?: string
+    sourceName?: string
+  }
   goDecision?: string
   goReason?: string
   emailsSent?: boolean

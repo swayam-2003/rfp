@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AnswerPanel } from '@/features/rfp-workspace/components/AnswerPanel'
 import { ComplianceExportPanel } from '@/features/rfp-workspace/components/ComplianceExportPanel'
@@ -10,7 +11,6 @@ import { QualifyPanel } from '@/features/rfp-workspace/components/QualifyPanel'
 import { ReviewSignoffPanel } from '@/features/rfp-workspace/components/ReviewSignoffPanel'
 import { CircleHelp } from 'lucide-react'
 import { helpArticleForWorkspaceStep } from '@/content/help'
-import { Button } from '@/components/ui/button'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import type {
   RfpWorkspaceStep,
@@ -19,16 +19,20 @@ import type {
 } from '@/lib/workspace/rfp-types'
 
 const STEPS: { id: RfpWorkspaceStep; label: string }[] = [
-  { id: 'qualify', label: 'Qualify' },
-  { id: 'answer', label: 'Answer' },
-  { id: 'review', label: 'Review & sign-off' },
-  { id: 'export', label: 'Export & submit' },
-  { id: 'emails', label: 'Emails & outcome' },
+  { id: 'qualify', label: '1 · Qualify' },
+  { id: 'answer', label: '2 · Answer' },
+  { id: 'review', label: '3 · Review & sign-off' },
+  { id: 'export', label: '4 · Export & submit' },
+  { id: 'emails', label: '5 · Emails & outcome' },
 ]
 
 export function RfpWorkspacePage() {
-  const { id, step = 'qualify' } = useParams<{ id: string; step?: RfpWorkspaceStep }>()
-  const { data: rfps = [], refetch: refetchRfps } = useLiveDocumentCollection<WorkspaceRfp>('rfps')
+  const { id, step = 'qualify' } = useParams<{
+    id: string
+    step?: RfpWorkspaceStep
+  }>()
+  const { data: rfps = [], refetch: refetchRfps } =
+    useLiveDocumentCollection<WorkspaceRfp>('rfps')
   const rfp = rfps.find((row) => row.id === id)
   const reqPath = id ? `rfps/${id}/reqs` : ''
   const { data: requirements = [], refetch: refetchReqs } =
@@ -52,26 +56,60 @@ export function RfpWorkspacePage() {
     void refetchRfps()
     void refetchReqs()
   }
+  const approved = rfp.stats?.approved ?? 0
+  const total = rfp.stats?.total ?? requirements.length
+  const needs = rfp.stats?.needs ?? Math.max(0, total - approved)
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={rfp.title ?? 'RFP workspace'}
-        description={`${rfp.buyer ?? 'Buyer'} · ${rfp.stage ?? 'Qualify'}`}
-        actions={
-          stepGuide ? (
-            <Button type="button" variant="ghost" size="sm" className="gap-1.5" asChild>
-              <Link to={`/help?doc=${stepGuide.id}`} title={stepGuide.title}>
-                <CircleHelp className="h-4 w-4" aria-hidden />
-                Step guide
-              </Link>
-            </Button>
-          ) : null
-        }
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={rfp.buyer || rfp.title || 'RFP workspace'}
+            description={rfp.title && rfp.buyer ? rfp.title : (rfp.summary ?? '')}
+            actions={
+              stepGuide ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                  asChild
+                >
+                  <Link to={`/help?doc=${stepGuide.id}`} title={stepGuide.title}>
+                    <CircleHelp className="h-4 w-4" aria-hidden />
+                    Step guide
+                  </Link>
+                </Button>
+              ) : null
+            }
+          />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {rfp.dueDate ? (
+              <Badge variant="outline">Due {rfp.dueDate}</Badge>
+            ) : null}
+            {rfp.stage ? <Badge variant="secondary">{rfp.stage}</Badge> : null}
+            {rfp.goDecision ? (
+              <Badge variant="outline">{rfp.goDecision}</Badge>
+            ) : null}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card px-4 py-3 text-right">
+          <div className="text-2xl font-semibold tabular-nums">
+            {total ? Math.round((approved / total) * 100) : 0}%
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {approved}/{total} approved
+            {needs ? ` · ${needs} need input` : ''}
+          </div>
+        </div>
+      </div>
 
       <Tabs value={activeStep} className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1" data-tour="steps">
+        <TabsList
+          className="flex h-auto w-full flex-wrap justify-start gap-1"
+          data-tour="steps"
+        >
           {STEPS.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id} asChild>
               <Link to={`/rfps/${id}/workspace/${tab.id}`}>{tab.label}</Link>
@@ -79,52 +117,62 @@ export function RfpWorkspacePage() {
           ))}
         </TabsList>
 
-        <TabsContent value="qualify">
-          <WorkspaceCard title="Qualify">
-            <QualifyPanel rfpId={id} rfp={rfp} onUpdated={refreshAll} />
-          </WorkspaceCard>
+        <TabsContent value="qualify" className="mt-0">
+          <QualifyPanel rfpId={id} rfp={rfp} onUpdated={refreshAll} />
         </TabsContent>
 
-        <TabsContent value="answer">
-          <WorkspaceCard title={`Answer (${requirements.length})`}>
-            <AnswerPanel rfpId={id} requirements={requirements} onUpdated={refreshAll} />
-          </WorkspaceCard>
+        <TabsContent value="answer" className="mt-0">
+          <WorkspaceSection title={`Answer · ${requirements.length} questions`}>
+            <AnswerPanel
+              rfpId={id}
+              requirements={requirements}
+              onUpdated={refreshAll}
+            />
+          </WorkspaceSection>
         </TabsContent>
 
-        <TabsContent value="review">
-          <WorkspaceCard title="Review & sign-off">
+        <TabsContent value="review" className="mt-0">
+          <WorkspaceSection title="Review & sign-off">
             <ReviewSignoffPanel
               rfpId={id}
               rfp={rfp}
               requirements={requirements}
               onUpdated={refreshAll}
             />
-          </WorkspaceCard>
+          </WorkspaceSection>
         </TabsContent>
 
-        <TabsContent value="export">
-          <WorkspaceCard title="Export & submit">
-            <ComplianceExportPanel rfpId={id} rfp={rfp} onUpdated={refreshAll} />
-          </WorkspaceCard>
+        <TabsContent value="export" className="mt-0">
+          <WorkspaceSection title="Export & submit">
+            <ComplianceExportPanel
+              rfpId={id}
+              rfp={rfp}
+              onUpdated={refreshAll}
+            />
+          </WorkspaceSection>
         </TabsContent>
 
-        <TabsContent value="emails">
-          <WorkspaceCard title="Emails & outcome">
+        <TabsContent value="emails" className="mt-0">
+          <WorkspaceSection title="Emails & outcome">
             <OutcomeEmailsPanel rfpId={id} rfp={rfp} onUpdated={refreshAll} />
-          </WorkspaceCard>
+          </WorkspaceSection>
         </TabsContent>
       </Tabs>
     </div>
   )
 }
 
-function WorkspaceCard({ title, children }: { title: string; children: ReactNode }) {
+function WorkspaceSection({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <section className="rounded-lg border border-border bg-card p-4">
+      <h2 className="mb-3 text-base font-semibold">{title}</h2>
+      {children}
+    </section>
   )
 }

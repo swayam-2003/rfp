@@ -13,12 +13,17 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
+import { useStudioSession } from '@/context/studio-session-context'
 import {
   createSmeAsk,
   draftRequirementWithAi,
   patchRequirement,
-  searchDirectoryUsers,
 } from '@/features/rfp-workspace/api/rfp-workspace-api'
+import {
+  fetchPeople,
+  suggestOwners,
+  type TeamPerson,
+} from '@/lib/studio/settings-api'
 import {
   requirementPreviewLine,
   splitRequirementBlocks,
@@ -204,6 +209,7 @@ function RequirementEditor({
   onSaved: () => void
 }) {
   const { getAccessToken } = useAuth()
+  const { can } = useStudioSession()
   const [answer, setAnswer] = useState(requirement.answer ?? '')
   const [compliance, setCompliance] = useState(
     requirement.compliance && COMPLIANCE_OPTIONS.includes(requirement.compliance as (typeof COMPLIANCE_OPTIONS)[number])
@@ -212,7 +218,18 @@ function RequirementEditor({
   )
   const [saving, setSaving] = useState(false)
   const [smeQuery, setSmeQuery] = useState('')
-  const [smeOptions, setSmeOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [people, setPeople] = useState<TeamPerson[]>([])
+  const [smeOptions, setSmeOptions] = useState<TeamPerson[]>([])
+
+  useEffect(() => {
+    void fetchPeople(getAccessToken())
+      .then(setPeople)
+      .catch(() => setPeople([]))
+  }, [getAccessToken])
+
+  const canEditAnswer =
+    can('answer.edit') || Boolean(requirement.askId)
+  const canDraft = can('answer.draft') || Boolean(requirement.askId)
 
   async function save(status: 'draft' | 'approved') {
     setSaving(true)
@@ -248,11 +265,25 @@ function RequirementEditor({
   }
 
   async function searchSmes() {
+    const needle = smeQuery.trim().toLowerCase()
+    const filtered = people.filter(
+      (p) =>
+        !needle ||
+        p.name.toLowerCase().includes(needle) ||
+        p.email.toLowerCase().includes(needle) ||
+        (p.module ?? '').toLowerCase().includes(needle),
+    )
+    setSmeOptions(filtered.slice(0, 12))
+  }
+
+  async function runSuggestOwners() {
     try {
-      const rows = await searchDirectoryUsers(smeQuery, getAccessToken())
-      setSmeOptions(rows.map((r) => ({ id: r.id, name: r.name })))
+      const hay = `${requirement.section ?? ''} ${requirement.text ?? ''}`
+      const rows = await suggestOwners(getAccessToken(), hay)
+      setSmeOptions(rows.length ? rows : people.slice(0, 8))
+      if (!rows.length) toast.info('No module match — showing roster')
     } catch {
-      setSmeOptions([])
+      setSmeOptions(people.slice(0, 8))
     }
   }
 
@@ -267,7 +298,7 @@ function RequirementEditor({
         },
         getAccessToken(),
       )
-      toast.success('SME ask created')
+      toast.success('Module owner asked')
       onSaved()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not create ask')
@@ -308,44 +339,78 @@ function RequirementEditor({
         </Select>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          data-tour="draft"
-          disabled={saving}
-          onClick={() => void runAiDraft()}
-        >
-          Draft with AI
-        </Button>
-        <Button type="button" variant="secondary" disabled={saving} onClick={() => void save('draft')}>
-          Save draft
-        </Button>
-        <Button type="button" disabled={saving} onClick={() => void save('approved')}>
-          Approve
-        </Button>
-      </div>
-      <div className="rounded-md border border-dashed border-border p-3">
-        <p className="text-xs font-medium">Ask an SME</p>
-        <div className="mt-2 flex gap-2">
-          <Input
-            placeholder="Search by name or email"
-            value={smeQuery}
-            onChange={(e) => setSmeQuery(e.target.value)}
-          />
-          <Button type="button" variant="secondary" size="sm" onClick={() => void searchSmes()}>
-            Search
+        {canDraft ? (
+          <Button
+            type="button"
+            variant="outline"
+            data-tour="draft"
+            disabled={saving}
+            onClick={() => void runAiDraft()}
+          >
+            Draft with AI
           </Button>
-        </div>
-        <ul className="mt-2 space-y-1">
-          {smeOptions.map((row) => (
-            <li key={row.id}>
-              <Button type="button" variant="ghost" size="sm" onClick={() => void assignSme(row.id)}>
-                {row.name}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        ) : null}
+        {canEditAnswer ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={() => void save('draft')}
+          >
+            Save draft
+          </Button>
+        ) : null}
+        {can('answer.approve') ? (
+          <Button type="button" disabled={saving} onClick={() => void save('approved')}>
+            Approve
+          </Button>
+        ) : null}
       </div>
+      {can('assign') ? (
+        <div className="rounded-md border border-dashed border-border p-3">
+          <p className="text-xs font-medium">Ask a module owner</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Input
+              placeholder="Search people by name, email or module"
+              value={smeQuery}
+              onChange={(e) => setSmeQuery(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void searchSmes()}
+            >
+              Search
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void runSuggestOwners()}
+            >
+              Suggest owners
+            </Button>
+          </div>
+          <ul className="mt-2 space-y-1">
+            {smeOptions.map((row) => (
+              <li key={row.id}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void assignSme(row.id)}
+                >
+                  {row.name}
+                  {row.module ? (
+                    <span className="ml-2 text-muted-foreground">· {row.module}</span>
+                  ) : null}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   )
 }

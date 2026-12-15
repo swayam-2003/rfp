@@ -25,8 +25,20 @@ export function RfpIngestPanel() {
       try {
         const parsed = await parseIngestFile(file, getAccessToken())
         setPreview(parsed)
-        setTitle(parsed.fileName.replace(/\.[^.]+$/, ''))
-        toast.success(`Found ${parsed.requirements.length} requirements`)
+        setTitle(
+          parsed.card?.title?.trim() ||
+            parsed.fileName.replace(/\.[^.]+$/, ''),
+        )
+        const answered = parsed.requirements.filter(
+          (r) => (r.answer ?? '').trim().length >= 12,
+        ).length
+        const pairs = parsed.libraryPairs?.length ?? 0
+        toast.success(
+          `Found ${parsed.requirements.length} questions` +
+            (answered || pairs
+              ? ` · ${answered + pairs} Q&A for Answer library`
+              : ''),
+        )
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'Could not read file')
       } finally {
@@ -40,10 +52,25 @@ export function RfpIngestPanel() {
     if (!preview) return
     setBusy(true)
     try {
+      const card = preview.card ?? {}
       const created = await createRfpFromIngest(
         {
-          title,
+          title: title || card.title,
+          buyer: card.buyer,
+          tenderNo: card.tenderNo,
+          dueDate: card.dueDate,
+          summary: card.summary,
+          segment: card.segment,
+          value: card.value,
+          emd: card.emd,
+          issueDate: card.issueDate,
+          preBidDate: card.preBidDate,
+          mode: card.mode,
+          contact: card.contact,
+          validity: card.validity,
+          card,
           requirements: preview.requirements,
+          libraryPairs: preview.libraryPairs ?? [],
           sourceFile: preview.fileName,
         },
         getAccessToken(),

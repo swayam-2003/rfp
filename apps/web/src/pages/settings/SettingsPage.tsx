@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useStudioSession } from '@/context/studio-session-context'
 import { AssignmentsSettingsPanel } from '@/features/settings/AssignmentsSettingsPanel'
@@ -8,10 +7,8 @@ import { CertificateAlertsPanel } from '@/features/settings/CertificateAlertsPan
 import { GeneralSettingsPanel } from '@/features/settings/GeneralSettingsPanel'
 import { RolesAccessPanel } from '@/features/settings/RolesAccessPanel'
 import { VerticalsSettingsPanel } from '@/features/settings/VerticalsSettingsPanel'
-import { WorkspaceBackupPanel } from '@/features/settings/WorkspaceBackupPanel'
-
 export function SettingsPage() {
-  const { roleLabel, isAdmin } = useStudioSession()
+  const { roleLabel } = useStudioSession()
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -27,7 +24,6 @@ export function SettingsPage() {
           <TabsTrigger value="assign">Assignments</TabsTrigger>
           <TabsTrigger value="certs">Certificate alerts</TabsTrigger>
           <TabsTrigger value="access">Roles and access</TabsTrigger>
-          {isAdmin ? <TabsTrigger value="backup">Backup</TabsTrigger> : null}
         </TabsList>
         <div className="mt-2">
           <Link
@@ -53,18 +49,6 @@ export function SettingsPage() {
         <TabsContent value="access" className="mt-4">
           <RolesAccessPanel />
         </TabsContent>
-        {isAdmin ? (
-          <TabsContent value="backup" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Workspace backup</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <WorkspaceBackupPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-        ) : null}
       </Tabs>
     </div>
   )

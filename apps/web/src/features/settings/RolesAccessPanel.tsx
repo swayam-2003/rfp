@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 export function RolesAccessPanel() {
   const { getAccessToken } = useAuth()
   const { isAdmin, refresh } = useStudioSession()
+  const canEditAccess = isAdmin
   const [payload, setPayload] = useState<AccessConfigPayload | null>(null)
   const [profiles, setProfiles] = useState<
     Record<string, { name: string; email?: string }>
@@ -32,10 +33,12 @@ export function RolesAccessPanel() {
   const [hits, setHits] = useState<Array<{ id: string; name: string; email: string }>>(
     [],
   )
+  const [canEdit, setCanEdit] = useState(false)
 
   const load = useCallback(async () => {
     const data = await fetchAccessConfig(getAccessToken())
     setPayload(data)
+    setCanEdit(Boolean(data.canEdit))
     const ids = Object.keys(data.config.members ?? {})
     if (ids.length) {
       const rows = await searchOrgUsers(getAccessToken(), '')
@@ -50,7 +53,7 @@ export function RolesAccessPanel() {
   }, [load])
 
   useEffect(() => {
-    if (!query.trim() || !isAdmin) {
+    if (!query.trim() || !canEditAccess) {
       setHits([])
       return
     }
@@ -60,16 +63,17 @@ export function RolesAccessPanel() {
         .catch(() => setHits([]))
     }, 200)
     return () => window.clearTimeout(t)
-  }, [getAccessToken, isAdmin, query])
+  }, [getAccessToken, canEditAccess, query])
 
   const config = payload?.config
+  const editable = canEdit || canEditAccess
   const memberIds = useMemo(
     () => Object.keys(config?.members ?? {}),
     [config?.members],
   )
 
   async function savePatch(patch: Record<string, unknown>) {
-    if (!isAdmin) return
+    if (!editable) return
     try {
       const next = await patchAccessConfig(getAccessToken(), patch)
       setPayload(next)
@@ -95,7 +99,7 @@ export function RolesAccessPanel() {
               always an Admin.
             </p>
           </div>
-          {isAdmin ? (
+          {editable ? (
             <div className="relative min-w-[16rem]">
               <Input
                 placeholder="Add a person: search your organisation"
@@ -185,7 +189,7 @@ export function RolesAccessPanel() {
                     <select
                       className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
                       value={config.members[id]}
-                      disabled={!isAdmin || id === config.ownerUserId}
+                      disabled={!editable || id === config.ownerUserId}
                       onChange={(e) =>
                         void savePatch({
                           members: {
@@ -195,7 +199,7 @@ export function RolesAccessPanel() {
                         })
                       }
                     >
-                      {STUDIO_ROLES.map((r) => (
+                      {STUDIO_ROLES.filter((r) => r.id !== 'admin').map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.label}
                         </option>
@@ -203,7 +207,7 @@ export function RolesAccessPanel() {
                     </select>
                   </td>
                   <td className="py-2">
-                    {isAdmin && id !== config.ownerUserId ? (
+                    {editable && id !== config.ownerUserId ? (
                       <Button
                         type="button"
                         size="sm"
@@ -231,7 +235,7 @@ export function RolesAccessPanel() {
                   <select
                     className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
                     value={config.defaultRole}
-                    disabled={!isAdmin}
+                    disabled={!editable}
                     onChange={(e) =>
                       void savePatch({
                         defaultRole: e.target.value as StudioRoleId,
@@ -284,7 +288,7 @@ export function RolesAccessPanel() {
                 config.mgmtMode === value
                   ? 'border-primary bg-primary/5'
                   : 'border-border',
-                !isAdmin && 'opacity-70',
+                !editable && 'opacity-70',
               )}
             >
               <input
@@ -306,7 +310,7 @@ export function RolesAccessPanel() {
       <div className="rounded-lg border border-border bg-card p-4">
         <h3 className="text-base font-semibold">What each role can do</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          {isAdmin
+          {editable
             ? 'Tick or untick to change a role. Changes apply straight away for everyone.'
             : 'Only Admins can change this.'}{' '}
           Anyone can always reply to questions assigned to them.
@@ -347,7 +351,7 @@ export function RolesAccessPanel() {
                               )
                         }
                         disabled={
-                          !isAdmin ||
+                          !editable ||
                           role.id === 'admin' ||
                           role.id === 'viewer' ||
                           isMatrixCellLocked(role.id, perm.id)
@@ -357,9 +361,7 @@ export function RolesAccessPanel() {
                             ...(config.matrix[role.id] ?? {}),
                             [perm.id]: next,
                           }
-                          void savePatch({
-                            matrix: { ...config.matrix, [role.id]: row },
-                          })
+                          void savePatch({ matrix: { [role.id]: row } })
                         }}
                       />
                     </td>

@@ -142,14 +142,34 @@ export async function seedStudioPeople(
     },
   });
 
-  for (const person of seeded) {
-    const teamId = `person-${person.userId.replace(/-/g, '').slice(0, 12)}`;
+  const teamPeople = [
+    ...seeded,
+    ...Object.entries(prevMembers)
+      .filter(([userId]) => !seeded.some((s) => s.userId === userId))
+      .map(([userId, studioRole]) => ({
+        userId,
+        email: '',
+        name: '',
+        studioRole,
+      })),
+  ];
+
+  for (const person of teamPeople) {
+    const seededHit = seeded.find((s) => s.userId === person.userId);
+    const dbUser = seededHit
+      ? null
+      : await prisma.user.findUnique({ where: { id: person.userId } });
+    const name = seededHit?.name ?? dbUser?.name;
+    const email = seededHit?.email ?? dbUser?.email;
+    const userId = seededHit?.userId ?? dbUser?.id;
+    if (!userId || !name || !email) continue;
+    const teamId = `person-${userId.replace(/-/g, '').slice(0, 12)}`;
     const teamData = {
-      name: person.name,
-      email: person.email,
+      name,
+      email,
       department: '',
       module: '',
-      userId: person.userId,
+      userId,
       createdAt: Date.now(),
       by: 'seed',
     };
@@ -166,12 +186,12 @@ export async function seedStudioPeople(
         collectionPath: 'team',
         documentId: teamId,
         payload: teamData as Prisma.InputJsonValue,
-        createdByUserId: person.userId,
-        updatedByUserId: person.userId,
+        createdByUserId: userId,
+        updatedByUserId: userId,
       },
       update: {
         payload: teamData as Prisma.InputJsonValue,
-        updatedByUserId: person.userId,
+        updatedByUserId: userId,
       },
     });
   }

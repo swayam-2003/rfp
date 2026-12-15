@@ -7,6 +7,7 @@ import { generateEntityId } from '../core/entity-id.generator';
 import { WorkspaceCollections } from '../core/workspace-collections';
 import { DocumentStoreService } from '../document-store/document-store.service';
 import { KnowledgeCaptureService } from '../rfp-workspace/knowledge-capture.service';
+import { BlobStorageService } from '../blobs/blob-storage.service';
 
 @Injectable()
 export class KnowledgeHubWorkspaceService {
@@ -15,6 +16,7 @@ export class KnowledgeHubWorkspaceService {
     private readonly ai: RfpAiCompletionService,
     private readonly knowledge: KnowledgeCaptureService,
     private readonly permissions: StudioPermissionService,
+    private readonly blobs: BlobStorageService,
   ) {}
 
   async ingestSourceFile(
@@ -26,6 +28,11 @@ export class KnowledgeHubWorkspaceService {
     const name = file.originalname ?? 'document';
     const text = await extractUploadText(file);
     const id = generateEntityId();
+    const stored = await this.blobs.saveUploadedBlob(
+      user,
+      file.buffer,
+      file.mimetype,
+    );
     await this.store.writeDocument(
       user,
       'set',
@@ -33,6 +40,9 @@ export class KnowledgeHubWorkspaceService {
       id,
       {
         name,
+        blobId: stored.id,
+        mimeType: file.mimetype ?? 'application/octet-stream',
+        sizeBytes: file.buffer?.byteLength ?? 0,
         chars: text.length,
         truncated: text.length > 28_000,
         text: text.slice(0, 80_000),

@@ -40,6 +40,15 @@ import {
   type AnswerStatus,
   type EmailTeam,
 } from './prompts';
+import {
+  hasAdequateKnowledgeSupport,
+  pickKnowledgeCitations,
+  scoreLibraryRow,
+  tokeniseRequirementQuery,
+  type KnowledgeCitation,
+} from './knowledge-retrieval.util';
+
+export type { KnowledgeCitation };
 
 const CHUNK_SIZE = 10_000;
 const CHUNK_OVERLAP = 900;
@@ -109,16 +118,35 @@ export class RfpAiCompletionService {
   ) {}
 
   private async loadFacts(organizationId: string): Promise<Fact[]> {
+    const rows = await this.loadFactsWithIds(organizationId);
+    return rows.map((f) => ({ name: f.name, value: f.value }));
+  }
+
+  private async loadFactsWithIds(organizationId: string) {
     const rows = await this.documents.listDocuments(
       organizationId,
       WorkspaceCollections.facts,
     );
     return rows
       .map((row) => ({
+        id: row.id,
         name: String(row.data.name ?? row.data.fact ?? ''),
         value: String(row.data.value ?? ''),
       }))
       .filter((f) => f.name && f.value);
+  }
+
+  private async loadLibraryRows(organizationId: string) {
+    const rows = await this.documents.listDocuments(
+      organizationId,
+      WorkspaceCollections.library,
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      q: String(row.data.q ?? ''),
+      a: String(row.data.a ?? ''),
+      section: String(row.data.section ?? ''),
+    }));
   }
 
   private async loadLibraryChunks(
@@ -127,38 +155,21 @@ export class RfpAiCompletionService {
     budget = 5_000,
     maxRows = 120,
   ): Promise<{ chunks: KbChunk[]; packed: string }> {
-    const rows = await this.documents.listDocuments(
-      organizationId,
-      WorkspaceCollections.library,
-    );
-    const qTokens = new Set(
-      query
-        .toLowerCase()
-        .match(/[a-z0-9]{3,}/g)
-        ?.filter((w) => w.length > 2) ?? [],
-    );
-    const scored = rows
-      .map((row) => {
-        const q = String(row.data.q ?? '');
-        const a = String(row.data.a ?? '');
-        const hay = `${q} ${a}`.toLowerCase();
-        let score = 0;
-        for (const t of qTokens) {
-          if (hay.includes(t)) score += 1;
-        }
-        return { q, a, score };
-      })
+    const library = await this.loadLibraryRows(organizationId);
+    const tokens = tokeniseRequirementQuery(query);
+    const scored = library
+      .map((row) => ({ ...row, score: scoreLibraryRow(row, tokens) }))
       .sort((x, y) => y.score - x.score)
       .slice(0, maxRows)
-      .filter((row) => row.score > 0 || qTokens.size === 0);
-    const library =
+      .filter((row) => row.score > 0 || tokens.size === 0);
+    const picked =
       scored.length > 0
         ? scored
-        : rows.slice(0, 80).map((row) => ({
-            q: String(row.data.q ?? ''),
-            a: String(row.data.a ?? ''),
-          }));
-    const chunks = buildKbChunks(library, []);
+        : library.slice(0, 80).map((row) => ({ ...row, score: 0 }));
+    const chunks = buildKbChunks(
+      picked.map((r) => ({ q: r.q, a: r.a })),
+      [],
+    );
     return { chunks, packed: kbContext(chunks, query, budget) };
   }
 
@@ -173,6 +184,7 @@ export class RfpAiCompletionService {
     confidence: ConfidenceLevel;
     status: AnswerStatus;
     source: string;
+    sourcesUsed: KnowledgeCitation[];
   }> {
     const schema = z.object({
       answer: z.string(),
@@ -181,22 +193,41 @@ export class RfpAiCompletionService {
       source: z.string().optional().default(''),
     });
 
+    const factsWithIds = await this.loadFactsWithIds(user.organizationId);
     const facts =
       draftInput?.facts && draftInput.facts.length > 0
         ? draftInput.facts
-        : await this.loadFacts(user.organizationId);
+        : factsWithIds.map((f) => ({ name: f.name, value: f.value }));
     const focusText = focusTextForDraft(requirementText);
     const kbQuery = [draftInput?.rfpTitle, draftInput?.segment, focusText]
       .filter(Boolean)
       .join(' ')
       .slice(0, 500);
+    const tokens = tokeniseRequirementQuery(
+      draftInput?.rfpTitle ?? '',
+      draftInput?.segment ?? '',
+      focusText,
+    );
+    const library = await this.loadLibraryRows(user.organizationId);
+    const sourcesUsed = pickKnowledgeCitations(library, factsWithIds, tokens);
     const kb =
       draftInput?.kbText && draftInput.kbText.trim()
         ? { packed: draftInput.kbText }
         : await this.loadLibraryChunks(user.organizationId, kbQuery, 7_500, 100);
 
+    if (!hasAdequateKnowledgeSupport(sourcesUsed)) {
+      return {
+        answer: '',
+        compliance: 'Needs input',
+        confidence: 'Low',
+        status: 'needs',
+        source: '',
+        sourcesUsed,
+      };
+    }
+
     const system = DRAFT_REQS_SYSTEM || (
-      'You draft RFP bidder responses for XpediOo. Write a clear answer body like the Knowledge hub Answer library (concise, professional). compliance is one of: Fully Compliant, Partially Compliant, Customisation, Third-party, Roadmap, Not Compliant, Needs input. confidence: High = knowledge states it directly; Medium = reasonably inferred; Low = weak support. Return JSON with: answer, compliance, confidence, source.'
+      'You draft RFP bidder responses for XpediOo using ONLY the knowledge and facts provided. If they do not cover the requirement, return answer "" and compliance "Needs input". compliance is one of: Fully Compliant, Partially Compliant, Customisation, Third-party, Roadmap, Not Compliant, Needs input. confidence: High = knowledge states it directly; Medium = reasonably inferred; Low = weak support. Return JSON with: answer, compliance, confidence, source.'
     );
 
     const userMsg = buildDraftReqsPrompt({
@@ -230,14 +261,31 @@ export class RfpAiCompletionService {
 
     const compliance = normaliseCompliance(result.compliance);
     const confidence = normaliseConfidence(result.confidence);
+    let answer = String(result.answer ?? '').trim();
+    if (
+      compliance === 'Needs input' ||
+      confidence === 'Low' ||
+      answer.length < 12
+    ) {
+      answer = '';
+      return {
+        answer: '',
+        compliance: 'Needs input',
+        confidence: 'Low',
+        status: 'needs',
+        source: result.source ?? '',
+        sourcesUsed,
+      };
+    }
     const status = deriveAnswerStatus(confidence, compliance);
 
     return {
-      answer: result.answer,
+      answer,
       compliance,
       confidence,
       status,
       source: result.source,
+      sourcesUsed,
     };
   }
 

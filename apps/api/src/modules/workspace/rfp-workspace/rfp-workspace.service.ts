@@ -163,7 +163,8 @@ export class RfpWorkspaceService {
     await runInBatches(input.requirements, WRITE_BATCH_SIZE, async (row, index) => {
       const answer = String(row.answer ?? '').trim();
       const compliance = String(row.compliance ?? '').trim();
-      const hasAnswer = isMeaningfulBidderAnswer(answer);
+      const reqText = String(row.text);
+      const hasAnswer = isMeaningfulBidderAnswer(answer, reqText);
       const status = hasAnswer ? 'draft' : 'new';
       const reqId = requirementDocumentId(index);
       await this.store.writeDocument(
@@ -175,55 +176,18 @@ export class RfpWorkspaceService {
           n: index + 1,
           ref: row.ref ?? '',
           section: row.section ?? '',
-          text: String(row.text).slice(0, 6000),
+          text: reqText.slice(0, 6000),
           type: String(row.type ?? '').slice(0, 40),
           mandatory: Boolean(row.mandatory),
           row: row.row ?? null,
           sheet: row.sheet ?? '',
           answer: hasAnswer ? answer.slice(0, 4000) : '',
-          compliance,
+          compliance: hasAnswer ? compliance || 'Fully Compliant' : 'Needs input',
           confidence: '',
           status,
         },
       );
-      if (hasAnswer) {
-        await this.knowledge.upsertLibraryPair(user, {
-          id: `${rfpId}-${reqId}`,
-          q: String(row.text).slice(0, 1500),
-          a: answer.slice(0, 4000),
-          tags: [
-            String(input.card.segment ?? ''),
-            String(row.section ?? ''),
-            'from RFP',
-          ].filter(Boolean),
-          section: String(row.section ?? ''),
-          buyer: String(input.card.buyer ?? ''),
-          compliance,
-          rfpId,
-        });
-      }
     });
-
-    for (const pair of input.libraryPairs ?? []) {
-      const already = input.requirements.some(
-        (r) =>
-          String(r.text).trim() === pair.q.trim() &&
-          String(r.answer ?? '').trim().length >= 12,
-      );
-      if (already || !pair.a?.trim()) continue;
-      await this.knowledge.upsertLibraryPair(user, {
-        q: pair.q,
-        a: pair.a,
-        tags: pair.tags?.length
-          ? pair.tags
-          : ([String(input.card.segment ?? ''), pair.section, 'from RFP'].filter(
-              Boolean,
-            ) as string[]),
-        section: pair.section,
-        buyer: String(input.card.buyer ?? ''),
-        rfpId,
-      });
-    }
 
     await this.progress.refreshRfpProgress(user, rfpId);
     return { id: rfpId, ...header };

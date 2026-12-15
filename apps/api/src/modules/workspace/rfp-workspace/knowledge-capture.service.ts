@@ -6,6 +6,7 @@ import {
   requirementsCollectionPath,
 } from '../core/workspace-collections';
 import { DocumentStoreService } from '../document-store/document-store.service';
+import { isMeaningfulBidderAnswer } from '../core/vendor-answer.util';
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -36,7 +37,9 @@ export class KnowledgeCaptureService {
     const a = String(patch.answer ?? row.answer ?? '')
       .trim()
       .slice(0, 4000);
-    if (!q || a.length < 12) return;
+    const compliance = String(patch.compliance ?? row.compliance ?? '');
+    if (!q || !isMeaningfulBidderAnswer(a, q)) return;
+    if (compliance === 'Needs input') return;
 
     const segment = String(rfp.data?.segment ?? '');
     const section = String(row.section ?? '');

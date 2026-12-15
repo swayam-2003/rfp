@@ -13,6 +13,27 @@ export function normalizeVendorAnswer(raw: string): string {
   return t;
 }
 
-export function isMeaningfulBidderAnswer(raw: string): boolean {
-  return normalizeVendorAnswer(raw).length >= 12;
+function normalizeCompareText(raw: string): string {
+  return raw.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** True when the "answer" is basically the requirement text copied back. */
+export function isEchoOfRequirement(answer: string, requirement: string): boolean {
+  const a = normalizeCompareText(answer);
+  const q = normalizeCompareText(requirement);
+  if (!a || !q || a.length < 12) return false;
+  if (a === q) return true;
+  if (q.includes(a) && a.length >= q.length * 0.85) return true;
+  if (a.includes(q) && q.length >= a.length * 0.85) return true;
+  return false;
+}
+
+export function isMeaningfulBidderAnswer(
+  raw: string,
+  requirementText?: string,
+): boolean {
+  const answer = normalizeVendorAnswer(raw);
+  if (answer.length < 12) return false;
+  if (requirementText && isEchoOfRequirement(answer, requirementText)) return false;
+  return true;
 }

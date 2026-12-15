@@ -93,12 +93,27 @@ export async function patchRequirement(
   })
 }
 
+export type DraftRequirementAiResult = {
+  answer: string
+  compliance: string
+  confidence?: string
+  status?: string
+  source?: string
+  sourcesUsed?: Array<{
+    id: string
+    kind: 'library' | 'fact' | 'source'
+    label: string
+    snippet: string
+    score?: number
+  }>
+}
+
 export async function draftRequirementWithAi(
   rfpId: string,
   requirementId: string,
   token: string | null,
 ) {
-  return apiRequest<{ answer: string; compliance: string }>(
+  return apiRequest<DraftRequirementAiResult>(
     `/workspace/ai/rfps/${rfpId}/requirements/${requirementId}/draft`,
     { method: 'POST', token },
   )

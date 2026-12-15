@@ -27,9 +27,11 @@ import {
 import { requirementPreviewLine } from '@/features/rfp-workspace/lib/format-requirement-text'
 import {
   AnswerExportPreview,
+  KnowledgeUsedHint,
   QuestionCard,
   StatusBadge,
 } from '@/features/rfp-workspace/components/answer-workspace-ui'
+import type { KnowledgeSourceUsed } from '@/lib/workspace/rfp-types'
 import type { WorkspaceRequirement } from '@/lib/workspace/rfp-types'
 import { cn } from '@/lib/utils'
 
@@ -179,11 +181,30 @@ function RequirementEditor({
   const { getAccessToken } = useAuth()
   const { can } = useStudioSession()
   const [answer, setAnswer] = useState(requirement.answer ?? '')
-  const [compliance, setCompliance] = useState(
-    requirement.compliance && COMPLIANCE_OPTIONS.includes(requirement.compliance as (typeof COMPLIANCE_OPTIONS)[number])
-      ? requirement.compliance
-      : 'Fully Compliant',
+  const initialCompliance = () => {
+    const c = requirement.compliance
+    if (c && COMPLIANCE_OPTIONS.includes(c as (typeof COMPLIANCE_OPTIONS)[number])) {
+      return c
+    }
+    return requirement.answer?.trim() ? 'Fully Compliant' : 'Needs input'
+  }
+  const [compliance, setCompliance] = useState(initialCompliance)
+  const [sourcesUsed, setSourcesUsed] = useState<KnowledgeSourceUsed[]>(
+    requirement.sourcesUsed ?? [],
   )
+
+  useEffect(() => {
+    setAnswer(requirement.answer ?? '')
+    const c = requirement.compliance
+    setCompliance(
+      c && COMPLIANCE_OPTIONS.includes(c as (typeof COMPLIANCE_OPTIONS)[number])
+        ? c
+        : requirement.answer?.trim()
+          ? 'Fully Compliant'
+          : 'Needs input',
+    )
+    setSourcesUsed(requirement.sourcesUsed ?? [])
+  }, [requirement])
   const [saving, setSaving] = useState(false)
   const [smeQuery, setSmeQuery] = useState('')
   const [people, setPeople] = useState<TeamPerson[]>([])
@@ -221,9 +242,14 @@ function RequirementEditor({
     setSaving(true)
     try {
       const drafted = await draftRequirementWithAi(rfpId, requirement.id, getAccessToken())
-      setAnswer(drafted.answer)
-      setCompliance(drafted.compliance)
-      toast.success('AI draft applied — review before approving')
+      setAnswer(drafted.answer ?? '')
+      setCompliance(drafted.compliance ?? 'Needs input')
+      setSourcesUsed(drafted.sourcesUsed ?? [])
+      if (!drafted.answer?.trim()) {
+        toast.info('No Knowledge hub match — left empty (Needs input)')
+      } else {
+        toast.success('Answer drafted from Knowledge hub — review before approving')
+      }
       onSaved()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'AI draft failed')
@@ -277,6 +303,12 @@ function RequirementEditor({
     <div className="space-y-4" data-tour="editor">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={requirement.status} />
+        {requirement.confidence ? (
+          <Badge variant="outline" className="text-[10px] font-normal">
+            Confidence: {requirement.confidence}
+          </Badge>
+        ) : null}
+        <KnowledgeUsedHint sources={sourcesUsed} />
         {requirement.askId ? <Badge variant="secondary">SME ask open</Badge> : null}
       </div>
 
@@ -326,7 +358,7 @@ function RequirementEditor({
             disabled={saving}
             onClick={() => void runAiDraft()}
           >
-            Draft with AI
+            Answer with AI
           </Button>
         ) : null}
         {canEditAnswer ? (

@@ -1,5 +1,8 @@
 import { Badge } from '@/components/ui/badge'
-import type { WorkspaceRequirement } from '@/lib/workspace/rfp-types'
+import type {
+  KnowledgeSourceUsed,
+  WorkspaceRequirement,
+} from '@/lib/workspace/rfp-types'
 import { cn } from '@/lib/utils'
 import { splitRequirementBlocks } from '@/features/rfp-workspace/lib/format-requirement-text'
 
@@ -175,4 +178,49 @@ function requirementPreviewTitle(requirement: WorkspaceRequirement): string {
   const flat = firstBlock.replace(/\s+/g, ' ')
   if (flat.length <= 140) return flat
   return `${flat.slice(0, 137)}…`
+}
+
+const SOURCE_KIND_LABEL: Record<KnowledgeSourceUsed['kind'], string> = {
+  library: 'Answer library',
+  fact: 'Approved fact',
+  source: 'Source doc',
+}
+
+export function KnowledgeUsedHint({
+  sources,
+  className,
+}: {
+  sources?: KnowledgeSourceUsed[]
+  className?: string
+}) {
+  if (!sources?.length) return null
+
+  return (
+    <span className={cn('group relative inline-flex', className)}>
+      <span className="cursor-help rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary">
+        Knowledge used · {sources.length}
+      </span>
+      <div
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-[min(20rem,90vw)] rounded-lg border border-border bg-card p-3 text-left shadow-lg group-hover:block group-focus-within:block"
+      >
+        <p className="text-xs font-semibold text-foreground">Why this answer</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">
+          Matched from your Knowledge hub (library + approved facts). Hover to verify
+          before approving.
+        </p>
+        <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
+          {sources.map((s) => (
+            <li key={`${s.kind}-${s.id}`} className="text-xs">
+              <span className="font-medium text-foreground">{s.label}</span>
+              <span className="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                {SOURCE_KIND_LABEL[s.kind]}
+              </span>
+              <p className="mt-0.5 leading-snug text-muted-foreground">{s.snippet}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </span>
+  )
 }

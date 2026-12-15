@@ -93,6 +93,7 @@ export class RfpAiCompletionController {
       confidence: drafted.confidence,
       status: drafted.status,
       source: drafted.source,
+      sourcesUsed: drafted.sourcesUsed,
     });
     return drafted;
   }
@@ -193,8 +194,9 @@ export class RfpAiCompletionController {
         confidence: result.confidence,
         status: result.status,
         source: result.source,
+        sourcesUsed: result.sourcesUsed,
       });
-      drafted += 1;
+      if (result.answer.trim()) drafted += 1;
     }
     return { drafted, total: requirements.length };
   }

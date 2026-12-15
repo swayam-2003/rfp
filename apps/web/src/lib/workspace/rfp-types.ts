@@ -59,6 +59,14 @@ export type WorkspaceRfp = {
   updatedAt?: number
 }
 
+export type KnowledgeSourceUsed = {
+  id: string
+  kind: 'library' | 'fact' | 'source'
+  label: string
+  snippet: string
+  score?: number
+}
+
 export type WorkspaceRequirement = {
   id: string
   n?: number
@@ -71,6 +79,9 @@ export type WorkspaceRequirement = {
   answer?: string
   status?: string
   compliance?: string
+  confidence?: string
+  source?: string
+  sourcesUsed?: KnowledgeSourceUsed[]
   askId?: string
 }
 

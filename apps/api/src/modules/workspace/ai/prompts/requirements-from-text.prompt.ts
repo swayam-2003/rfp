@@ -1,21 +1,24 @@
 /**
- * 02 - Read the RFP: extract every requirement.
- * Ported from XpediOo Studio reqsFromText().
+ * 02 - Read the RFP: extract every requirement (chunked).
  */
+import { RFP_INGEST_REQUIREMENTS_SYSTEM } from './rfp-ingest-standards.prompt';
+
+export const REQS_FROM_TEXT_SYSTEM = RFP_INGEST_REQUIREMENTS_SYSTEM;
 
 export function buildReqsFromTextPrompt(
   chunkText: string,
   partIndex: number,
   totalParts: number,
 ): string {
-  return `Extract every requirement the bidder must respond to from this part of an RFP. Include functional, technical, eligibility, commercial, legal, SLA and format requirements. Keep the buyer's numbering in "ref" (e.g. 1.1, 18.3.1, Q18.3/1.1). Keep the original wording in "text" (do not summarise). Skip table-of-contents lines, cover text and duplicates.
-CRITICAL: Each numbered sub-clause is its own array item. Never put multiple clause numbers (1.1, 1.2, 1.3, …) inside one "text" field.
-type is one of: Functional, Technical, Eligibility, Commercial, Legal, SLA, Format.
-mandatory is true when the text says shall/must/mandatory or is an eligibility criterion.
-Return ONLY a JSON array: [{"ref":"","section":"","text":"","type":"","mandatory":true}]. Return [] if there are none.
+  return `Extract every bidder requirement from this slice of the document.
 
-RFP PART ${partIndex + 1} of ${totalParts}:
+Return ONLY a JSON array:
+[{"ref":"","section":"","text":"","type":"Technical","mandatory":true}]
+
+- "type" is one of: Functional, Technical, Eligibility, Commercial, Legal, SLA, Format
+- If this slice has no requirements, return []
+- Part ${partIndex + 1} of ${totalParts}: read headings at the top of the slice for "section" context before numbered clauses
+
+DOCUMENT SLICE:
 ${chunkText}`;
 }
-
-export const REQS_FROM_TEXT_SYSTEM = '';

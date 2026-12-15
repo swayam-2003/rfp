@@ -17,6 +17,12 @@ export {
 } from './extract-rfp-card.prompt';
 
 export {
+  RFP_INGEST_REQUIREMENTS_SYSTEM,
+  RFP_DOCUMENT_INGEST_PREAMBLE,
+  RFP_REQUIREMENT_TYPE_IDS,
+} from './rfp-ingest-standards.prompt';
+
+export {
   buildReqsFromTextPrompt,
   REQS_FROM_TEXT_SYSTEM,
 } from './requirements-from-text.prompt';

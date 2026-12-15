@@ -17,6 +17,7 @@ export type CreateRfpPayload = {
     ref?: string;
     section?: string;
     text: string;
+    type?: string;
     mandatory?: boolean;
     row?: number;
     sheet?: string;
@@ -139,6 +140,7 @@ export class RfpWorkspaceService {
             ref: row.ref ?? '',
             section: row.section ?? '',
             text: String(row.text).slice(0, 6000),
+            type: String(row.type ?? '').slice(0, 40),
             mandatory: Boolean(row.mandatory),
             row: row.row ?? null,
             sheet: row.sheet ?? '',

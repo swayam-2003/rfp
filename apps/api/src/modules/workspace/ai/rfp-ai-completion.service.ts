@@ -24,6 +24,7 @@ import {
   buildGenApproachPrompt,
   buildGenEmailsPrompt,
   buildExtractCardPrompt,
+  EXTRACT_CARD_SYSTEM,
   buildReqsFromTextPrompt,
   REQS_FROM_TEXT_SYSTEM,
   buildKbChunks,
@@ -40,8 +41,8 @@ import {
   type EmailTeam,
 } from './prompts';
 
-const CHUNK_SIZE = 9_000;
-const CHUNK_OVERLAP = 300;
+const CHUNK_SIZE = 10_000;
+const CHUNK_OVERLAP = 900;
 
 function chunkDocumentText(text: string): string[] {
   if (!text) return [];
@@ -286,6 +287,7 @@ export class RfpAiCompletionService {
         ref: r.ref ?? '',
         section: r.section ?? '',
         text: r.text,
+        type: String((r as { type?: string }).type ?? ''),
         mandatory: Boolean(r.mandatory),
         answer: r.answer ?? '',
         compliance: r.compliance ?? '',
@@ -323,8 +325,7 @@ export class RfpAiCompletionService {
       .passthrough();
     try {
       return await this.ai.generateJson({
-        system:
-          'Extract RFP card facts from procurement text. Return valid JSON only.',
+        system: EXTRACT_CARD_SYSTEM,
         user: buildExtractCardPrompt(head, { verticals: [] }),
         schema: cardSchema,
         purpose: 'extract-rfp-card',
@@ -360,14 +361,8 @@ export class RfpAiCompletionService {
           const partIndex = i + batchIdx;
           try {
             const rows = await this.ai.generateJson({
-              system:
-                REQS_FROM_TEXT_SYSTEM ||
-                'Extract discrete bidder requirements as JSON arrays. Never return the whole document as one row.',
-              user: `${buildReqsFromTextPrompt(chunk, partIndex, chunks.length)}
-
-Additional rules for partner briefs / capability matrices:
-- "PARTNER BRIEF", "PURPOSE", "Executive summary", and each Scope workstream (A, B, C) are separate items when they describe a distinct capability the bidder must address.
-- Do not paste executive summary + full scope into a single "text" field.`,
+              system: REQS_FROM_TEXT_SYSTEM,
+              user: buildReqsFromTextPrompt(chunk, partIndex, chunks.length),
               schema: arraySchema,
               purpose: 'extract-reqs-chunk',
               organizationId: user.organizationId,
@@ -387,6 +382,7 @@ Additional rules for partner briefs / capability matrices:
       ref: r.ref ?? '',
       section: r.section ?? '',
       text: r.text.trim(),
+      type: r.type ? String(r.type).trim() : '',
       mandatory: Boolean(r.mandatory),
       answer: '',
       compliance: '',

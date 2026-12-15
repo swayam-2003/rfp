@@ -1,4 +1,8 @@
-export const MAX_REQ_TEXT_CHARS = 1_200;
+export const MAX_REQ_TEXT_CHARS = 4_500;
+
+/** Letter-prefixed refs may appear mid-line; numeric refs usually start a line. */
+const CLAUSE_SPLIT_RE =
+  /(?=\b[A-Z]\d+(?:\.\d+)+\s)|(?=\bQ\d+(?:\.\d+)*\/\d+(?:\.\d+)*\.?\s)|(?=(?:^|\n)\s*\d+\.\d+(?:\.\d+)*\s)/i;
 
 export type RequirementLike = {
   ref?: string;
@@ -9,6 +13,7 @@ export type RequirementLike = {
   compliance?: string;
   row?: number;
   sheet?: string;
+  type?: string;
 };
 
 /** True when rows look like a whole document stuffed into one or few items. */
@@ -32,9 +37,7 @@ export function splitNumberedRequirementText(text: string): string[] {
   if (trimmed.length < 80) return [trimmed];
 
   const byClause = trimmed
-    .split(
-      /(?=\b(?:Q\d+(?:\.\d+)*\/\d+(?:\.\d+)*\.?\s|\d+\.\d+(?:\.\d+)*\s))/i,
-    )
+    .split(CLAUSE_SPLIT_RE)
     .map((s) => s.trim())
     .filter((s) => s.length >= 12);
 
@@ -130,10 +133,16 @@ export function expandOversizedRequirements<T extends RequirementLike>(
 }
 
 export function extractLeadingRef(text: string): string {
-  const m = text.match(
-    /^(Q?\d+(?:\.\d+)*(?:\/\d+(?:\.\d+)*)?\.?|\d+(?:\.\d+)+)\s*/i,
-  );
-  return m ? m[1].replace(/\.$/, '') : '';
+  const patterns = [
+    /^([A-Z]\d+(?:\.\d+)*)\s*/,
+    /^(Q?\d+(?:\.\d+)*(?:\/\d+(?:\.\d+)*)?\.?)\s*/i,
+    /^(\d+(?:\.\d+)+)\s*/,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m?.[1]) return m[1].replace(/\.$/, '');
+  }
+  return '';
 }
 
 export function dedupeRequirements<T extends RequirementLike>(rows: T[]): T[] {

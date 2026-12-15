@@ -66,6 +66,9 @@ export function QuestionCard({ requirement }: { requirement: WorkspaceRequiremen
             Mandatory
           </Badge>
         ) : null}
+        {requirement.type ? (
+          <span className="text-xs text-muted-foreground">{requirement.type}</span>
+        ) : null}
         {requirement.sheet ? (
           <span className="text-xs text-muted-foreground">Sheet: {requirement.sheet}</span>
         ) : null}

@@ -1,4 +1,4 @@
-/** Tour copy aligned with Copy studio `TOURS` in askXpediOo.js */
+/** Guided tour steps — selectors must exist in the live UI (`data-tour` or stable ids). */
 export type ScreenTourStep = {
   selector: string
   text: string
@@ -8,91 +8,109 @@ export const SCREEN_TOURS: Record<string, ScreenTourStep[]> = {
   home: [
     {
       selector: '[data-tour="drop"]',
-      text: 'Drop any RFP here: Excel, Word or PDF. You can also drop it anywhere on the screen.',
-    },
-    {
-      selector: '#newBtn',
-      text: 'Or start a new RFP from here at any time.',
+      text: 'Drop one or more RFP files here (Excel, Word, PDF). Large annexures upload in chunks.',
     },
     {
       selector: '[data-tour="pipeline"]',
-      text: 'Every RFP by stage. Red chips are due within 3 days.',
+      text: 'Pipeline by stage. Drag a card between columns to update its stage.',
+    },
+    {
+      selector: '#newBtn, [data-tour="header-new-rfp"]',
+      text: 'Or start from + New RFP in the header (scrolls to upload on Home).',
     },
     {
       selector: '#askBtn',
-      text: 'Ask XpediOo answers any question about the RFP or the studio. For step-by-step guides, open Help in the sidebar.',
+      text: 'Ask XpediOo about the open RFP or what to do next.',
     },
   ],
   qualify: [
     {
       selector: '[data-tour="steps"]',
-      text: 'Every RFP moves through these five steps. Click any step to jump to it.',
+      text: 'Five workspace steps. Click a step to jump — use Save to place the RFP on the pipeline column for this step.',
+    },
+    {
+      selector: '[data-tour="qualify-vertical"]',
+      text: 'Vertical comes from AI when you upload. Change the dropdown if the industry is wrong.',
+    },
+    {
+      selector: '[data-tour="rfp-card"]',
+      text: 'RFP card: buyer, dates (YYYY-MM-DD), EMD, submission mode — edit anything; changes save on blur.',
+    },
+    {
+      selector: '[data-tour="deal-context"]',
+      text: 'Deal context from sales: who sent it, competitors, partner, relationship, budget.',
     },
     {
       selector: '[data-tour="gonogo"]',
-      text: 'Get an AI score, then decide Go or No-Go with a reason.',
+      text: 'Assess this RFP for an AI fit score, then Go, Go with partner, or No-Go with a reason.',
     },
   ],
   answer: [
     {
-      selector: '[data-tour="draft"]',
-      text: 'Draft every answer with AI in one click.',
+      selector: '[data-tour="qlist"]',
+      text: 'Requirement list — search and select a question.',
     },
     {
-      selector: '[data-tour="qlist"]',
-      text: 'Filter to just the answers that need you.',
+      selector: '[data-tour="draft"]',
+      text: 'Answer with AI drafts from Knowledge hub and approved facts. No knowledge → left empty (Needs input).',
     },
     {
       selector: '[data-tour="editor"]',
-      text: 'Check the answer and its source, then press Enter to approve and move on.',
+      text: 'Review the answer, compliance, and Knowledge used hover — then Save draft or Approve.',
     },
   ],
   review: [
     {
       selector: '[data-tour="steps"]',
-      text: 'Fix red checks, sign off deviations and pricing, then mark ready.',
+      text: 'When checks are green, use Review & sign-off, then Save to move the card to Review on the pipeline.',
     },
     {
       selector: '[data-tour="review-signoff"]',
-      text: 'Review progress and partial-compliance items, then sign off.',
+      text: 'Readiness checks, deviations, and sign-off before export.',
     },
   ],
   export: [
     {
       selector: '[data-tour="steps"]',
-      text: 'Download the files, tick the checklist and mark as submitted.',
+      text: 'Export when answers are ready.',
     },
     {
       selector: '[data-tour="export-download"]',
-      text: 'Download the Excel compliance matrix for the buyer.',
+      text: 'Download the compliance matrix Excel for the buyer.',
     },
   ],
   emails: [
     {
       selector: '[data-tour="steps"]',
-      text: 'Draft all four stakeholder emails in one click, then record the outcome.',
+      text: 'After submit, draft stakeholder emails and record the outcome.',
     },
     {
       selector: '[data-tour="emails-outcome"]',
-      text: 'Mark emails sent and record Won or Lost with your notes.',
+      text: 'Generate emails with AI and mark Won / Lost when you know the result.',
     },
   ],
   knowledge: [
     {
       selector: '[data-tour="knowledge-tabs"]',
-      text: 'Approved facts, answers and documents the AI answers from. Add your datasheets to improve drafts.',
+      text: 'Knowledge hub: facts, answer library, and source documents the AI may cite when drafting.',
     },
   ],
   rfps: [
     {
       selector: '[data-tour="rfp-list"]',
-      text: 'Every RFP in one list. Open a workspace to continue the five steps.',
+      text: 'All RFPs — open a workspace to continue Qualify → Answer → Review → Export → Emails.',
     },
   ],
   assignments: [
     {
       selector: '[data-tour="assignments-table"]',
-      text: 'SME asks you created from the Answer step appear here with status and due dates.',
+      text: 'SME asks created from the Answer step (Ask a module owner) show up here.',
     },
   ],
+}
+
+export const SCREEN_TOUR_KEYS = new Set(Object.keys(SCREEN_TOURS))
+
+export function isKnownScreenTour(key: string): boolean {
+  return SCREEN_TOUR_KEYS.has(key) && (SCREEN_TOURS[key]?.length ?? 0) > 0
 }

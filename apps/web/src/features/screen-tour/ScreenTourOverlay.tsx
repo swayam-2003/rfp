@@ -20,9 +20,17 @@ export function ScreenTourOverlay({
   const [hole, setHole] = useState<Rect | null>(null)
   const [tipPos, setTipPos] = useState<{ top: number; left: number }>({ top: 80, left: 24 })
 
+  const resolveTarget = useCallback((selector: string) => {
+    for (const part of selector.split(',').map((s) => s.trim())) {
+      const el = document.querySelector(part)
+      if (el) return el
+    }
+    return null
+  }, [])
+
   const measure = useCallback(() => {
     if (!step) return null
-    const el = document.querySelector(step.selector)
+    const el = resolveTarget(step.selector)
     if (!el) return null
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     const r = el.getBoundingClientRect()
@@ -40,7 +48,7 @@ export function ScreenTourOverlay({
     const left = Math.min(Math.max(10, r.left), window.innerWidth - 320)
     setTipPos({ top, left })
     return el
-  }, [step])
+  }, [resolveTarget, step])
 
   useLayoutEffect(() => {
     if (!step) return
@@ -51,8 +59,8 @@ export function ScreenTourOverlay({
       const found = measure()
       if (found) return
       attempts += 1
-      if (attempts < 12) {
-        window.setTimeout(tick, 80)
+      if (attempts < 24) {
+        window.setTimeout(tick, 100)
         return
       }
       onNext()

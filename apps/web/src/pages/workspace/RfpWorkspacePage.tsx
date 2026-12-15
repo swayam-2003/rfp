@@ -104,6 +104,7 @@ export function RfpWorkspacePage() {
                   type="button"
                   size="sm"
                   disabled={savingPipeline}
+                  data-tour="workspace-save"
                   onClick={() => void saveToPipeline()}
                 >
                   {savingPipeline ? 'Saving…' : 'Save'}

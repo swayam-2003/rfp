@@ -120,6 +120,7 @@ export function Header({
               variant="default"
               size="sm"
               id="newBtn"
+              data-tour="header-new-rfp"
               className="cursor-pointer gap-1.5"
               asChild
             >

@@ -253,7 +253,10 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]" data-tour="qualify">
       <div className="space-y-4">
-        <section className="rounded-lg border border-border bg-card p-4">
+        <section
+          className="rounded-lg border border-border bg-card p-4"
+          data-tour="qualify-vertical"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">Vertical and approach</h3>
             <Button
@@ -313,7 +316,10 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           ) : null}
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-4">
+        <section
+          className="rounded-lg border border-border bg-card p-4"
+          data-tour="rfp-card"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">RFP card</h3>
             <span className="text-xs text-muted-foreground">
@@ -360,7 +366,10 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           ) : null}
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-4">
+        <section
+          className="rounded-lg border border-border bg-card p-4"
+          data-tour="deal-context"
+        >
           <h3 className="text-base font-semibold">Deal context from sales</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {DEAL_FIELDS.map((f) =>

@@ -1,4 +1,5 @@
 import articles from './help-articles.json'
+import { isKnownScreenTour } from '@/features/screen-tour/screen-tours'
 
 export type HelpArticle = {
   id: string
@@ -33,21 +34,33 @@ export function helpArticleForWorkspaceStep(step: string): HelpArticle | undefin
 
 export const DEFAULT_HELP_ARTICLE_ID = 'welcome'
 
-/** Tour key used by Show me on screen (classic studio `data-showme`). */
+/** Help articles that map to a live in-app tour (features we can highlight today). */
+const ARTICLE_SCREEN_TOUR: Record<string, string> = {
+  welcome: 'home',
+  navigation: 'home',
+  'new-rfp': 'home',
+  'first-rfp': 'qualify',
+  qualify: 'qualify',
+  answer: 'answer',
+  review: 'review',
+  export: 'export',
+  emails: 'emails',
+  knowledge: 'knowledge',
+  assignments: 'assignments',
+  routing: 'assignments',
+}
+
+/** Tour key for **Show me on screen**, or null when no guided tour exists. */
 export function screenTourKeyForArticle(article: HelpArticle): string | null {
   if (article.isGlossary) return null
-  if (article.screenTour) return article.screenTour
-  if (article.workspaceStep) return article.workspaceStep
-  if (article.id === 'knowledge' || article.id === 'certificates' || article.id === 'gaps') {
-    return 'knowledge'
-  }
-  if (article.id === 'assignments' || article.id === 'routing') return 'assignments'
-  if (article.id === 'first-rfp') return 'qualify'
-  if (article.id === 'navigation' || article.id === 'welcome' || article.id === 'new-rfp') {
-    return 'home'
-  }
-  if (article.id === 'summary') return 'rfps'
-  return null
+  const key =
+    article.screenTour ??
+    ARTICLE_SCREEN_TOUR[article.id] ??
+    (article.workspaceStep && isKnownScreenTour(article.workspaceStep)
+      ? article.workspaceStep
+      : null)
+  if (!key || !isKnownScreenTour(key)) return null
+  return key
 }
 
 export function canAskXpediOoAboutArticle(article: HelpArticle): boolean {

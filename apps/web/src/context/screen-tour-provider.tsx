@@ -8,7 +8,11 @@ import {
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from '@/components/ui/toast'
 import { ScreenTourOverlay } from '@/features/screen-tour/ScreenTourOverlay'
-import { SCREEN_TOURS, type ScreenTourStep } from '@/features/screen-tour/screen-tours'
+import {
+  SCREEN_TOURS,
+  isKnownScreenTour,
+  type ScreenTourStep,
+} from '@/features/screen-tour/screen-tours'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import type { WorkspaceRfp } from '@/lib/workspace/rfp-types'
 import { tourKeyFromPath } from '@/lib/screen-tour-routes'
@@ -39,34 +43,55 @@ export function ScreenTourProvider({ children }: { children: ReactNode }) {
     setPendingTourKey(null)
   }, [])
 
+  const stepElement = useCallback((selector: string) => {
+    for (const part of selector.split(',').map((s) => s.trim())) {
+      const el = document.querySelector(part)
+      if (el) return el
+    }
+    return null
+  }, [])
+
   const beginTour = useCallback((key: string) => {
+    if (!isKnownScreenTour(key)) {
+      toast.error('No guided tour is available for this page yet.')
+      return false
+    }
     const all = tourStepsForKey(key)
     if (!all.length) {
       toast.error('No tour is defined for this screen yet.')
-      return
-    }
-    const resolved = all.filter((step) => Boolean(document.querySelector(step.selector)))
-    if (!resolved.length) {
       return false
     }
     setActiveTourKey(key)
-    setSteps(resolved)
+    setSteps(all)
     setStepIndex(0)
     return true
   }, [])
 
   const beginTourWithRetry = useCallback(
     (key: string, attempt = 0) => {
-      if (beginTour(key)) return
-      if (attempt >= 25) {
+      const all = tourStepsForKey(key)
+      if (!isKnownScreenTour(key) || !all.length) {
+        if (attempt >= 25) {
+          toast.error('No guided tour is available for this page yet.')
+        } else {
+          window.setTimeout(() => beginTourWithRetry(key, attempt + 1), 200)
+        }
+        return
+      }
+      const firstTarget = stepElement(all[0].selector)
+      if (!firstTarget && attempt < 30) {
+        window.setTimeout(() => beginTourWithRetry(key, attempt + 1), 200)
+        return
+      }
+      if (!firstTarget) {
         toast.error(
-          'Could not start the tour — open an RFP workspace and try **Show me on screen** again.',
+          'Could not highlight this screen yet — wait for the page to finish loading, then try again.',
         )
         return
       }
-      window.setTimeout(() => beginTourWithRetry(key, attempt + 1), 200)
+      beginTour(key)
     },
-    [beginTour],
+    [beginTour, stepElement],
   )
 
   const startTour = useCallback(
@@ -112,11 +137,8 @@ export function ScreenTourProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!pendingTourKey) return
-    const expected = WORKSPACE_STEPS.has(pendingTourKey)
-      ? `/workspace/${pendingTourKey}`
-      : null
-    const ready = expected
-      ? location.pathname.includes(expected)
+    const ready = WORKSPACE_STEPS.has(pendingTourKey)
+      ? new RegExp(`/workspace/${pendingTourKey}(?:/|$)`).test(location.pathname)
       : tourKeyFromPath(location.pathname) === pendingTourKey
     if (!ready) return
     const key = pendingTourKey
@@ -127,7 +149,7 @@ export function ScreenTourProvider({ children }: { children: ReactNode }) {
 
   const onNext = useCallback(() => {
     let next = stepIndex + 1
-    while (next < steps.length && !document.querySelector(steps[next].selector)) {
+    while (next < steps.length && !stepElement(steps[next].selector)) {
       next += 1
     }
     if (next >= steps.length) {
@@ -135,7 +157,7 @@ export function ScreenTourProvider({ children }: { children: ReactNode }) {
       return
     }
     setStepIndex(next)
-  }, [endTour, stepIndex, steps])
+  }, [endTour, stepElement, stepIndex, steps])
 
   const value = useMemo(
     (): ScreenTourContextValue => ({

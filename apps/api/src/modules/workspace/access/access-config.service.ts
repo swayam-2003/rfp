@@ -166,6 +166,11 @@ export class AccessConfigService {
           members[userId] = 'admin';
           continue;
         }
+        if (role === 'admin') {
+          throw new BadRequestException(
+            'Only the studio owner can hold the Admin role',
+          );
+        }
         members[userId] = role;
       }
       next.members = members;

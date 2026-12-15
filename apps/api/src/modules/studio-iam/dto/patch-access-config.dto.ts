@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  Allow,
   IsArray,
   IsIn,
   IsNumber,
@@ -29,10 +30,12 @@ export class PatchAccessConfigDto {
   @IsNumber({}, { each: true })
   certDays?: number[];
 
+  @Allow()
   @IsOptional()
   @IsObject()
   members?: Record<string, string | null>;
 
+  @Allow()
   @IsOptional()
   @IsObject()
   matrix?: Record<string, Record<string, boolean>>;

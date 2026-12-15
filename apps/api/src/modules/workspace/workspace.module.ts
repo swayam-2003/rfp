@@ -36,6 +36,7 @@ import { StudioSettingsService } from './settings/studio-settings.service';
 import { WorkspaceSettingsController } from './settings/workspace-settings.controller';
 import { TeamDirectoryService } from './users/team-directory.service';
 import { WorkspaceDirectoryController } from './users/workspace-directory.controller';
+import { StudioMemberService } from '../studio-iam/studio-member.service';
 
 @Module({
   imports: [UsersModule, StorageModule, AiModule],
@@ -74,6 +75,7 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
     RfpAiCompletionService,
     SmeAssignmentService,
     ComplianceExportService,
+    StudioMemberService,
     {
       provide: DocumentRecordRepository,
       useClass: PrismaDocumentRecordRepository,
@@ -86,6 +88,7 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
     StudioPermissionService,
     AccessConfigService,
     TeamDirectoryService,
+    StudioMemberService,
     RfpWorkspaceService,
   ],
 })

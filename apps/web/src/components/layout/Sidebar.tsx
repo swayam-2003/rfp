@@ -63,7 +63,7 @@ export function Sidebar({
   const filteredNav = useMemo(() => {
     const q = navQuery.trim()
     return mainNav.filter((item) => {
-      if (item.to === '/leadership' && session && !session.can('summary.view')) {
+      if (item.href === '/leadership' && session && !session.can('summary.view')) {
         return false
       }
       return navMatchesQuery(item, q)

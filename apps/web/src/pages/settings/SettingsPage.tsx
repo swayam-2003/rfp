@@ -7,6 +7,7 @@ import { AssignmentsSettingsPanel } from '@/features/settings/AssignmentsSetting
 import { CertificateAlertsPanel } from '@/features/settings/CertificateAlertsPanel'
 import { GeneralSettingsPanel } from '@/features/settings/GeneralSettingsPanel'
 import { RolesAccessPanel } from '@/features/settings/RolesAccessPanel'
+import { VerticalsSettingsPanel } from '@/features/settings/VerticalsSettingsPanel'
 import { WorkspaceBackupPanel } from '@/features/settings/WorkspaceBackupPanel'
 
 export function SettingsPage() {
@@ -41,15 +42,7 @@ export function SettingsPage() {
           <GeneralSettingsPanel />
         </TabsContent>
         <TabsContent value="verticals" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Verticals</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Vertical catalogues will land here. For now use Roles and access plus the
-              People directory under Assignments.
-            </CardContent>
-          </Card>
+          <VerticalsSettingsPanel />
         </TabsContent>
         <TabsContent value="assign" className="mt-4">
           <AssignmentsSettingsPanel />

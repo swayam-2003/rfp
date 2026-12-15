@@ -27,6 +27,9 @@ export function WorkspaceBackupPanel() {
       <p className="text-sm text-muted-foreground">
         Admins can restore a JSON backup exported from the classic app (format{' '}
         <code className="text-xs">xpedioo-rfp-studio-backup</code> or workspace backup).
+        From the API folder you can also run{' '}
+        <code className="text-xs">npm run restore:studio-backup</code> against the full-project
+        Dec 2026 backup file.
       </p>
       <Button
         type="button"

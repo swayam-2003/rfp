@@ -19,36 +19,62 @@ export function PeopleDirectoryPanel({
 }: {
   focusUserId?: string | null
 }) {
-  const { getAccessToken } = useAuth()
+  const { getAccessToken, isAuthenticated, isLoading: authLoading } = useAuth()
   const { can } = useStudioSession()
   const canManage = can('people.manage')
   const [people, setPeople] = useState<TeamPerson[]>([])
   const [form, setForm] = useState(empty)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const rows = await fetchPeople(getAccessToken())
-    setPeople(rows)
-    return rows
+    const token = getAccessToken()
+    if (!token) {
+      setPeople([])
+      setLoadError('Sign in to load the people directory.')
+      setLoading(false)
+      return []
+    }
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const rows = await fetchPeople(token)
+      setPeople(rows)
+      return rows
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Could not load people'
+      setLoadError(message)
+      setPeople([])
+      toast.error(message)
+      return []
+    } finally {
+      setLoading(false)
+    }
   }, [getAccessToken])
 
   useEffect(() => {
-    void load()
-      .then((rows) => {
-        if (!focusUserId) return
-        const match = rows.find((p) => p.userId === focusUserId)
-        if (match) {
-          setEditingId(match.id)
-          setForm({
-            name: match.name,
-            email: match.email,
-            department: match.department ?? '',
-            module: match.module ?? '',
-          })
-        }
-      })
-      .catch(() => toast.error('Could not load people'))
-  }, [focusUserId, load])
+    if (authLoading) return
+    if (!isAuthenticated) {
+      setLoading(false)
+      setLoadError('Sign in to load the people directory.')
+      return
+    }
+    void load().then((rows) => {
+      if (!focusUserId) return
+      const match = rows.find((p) => p.userId === focusUserId)
+      if (match) {
+        setEditingId(match.id)
+        setForm({
+          name: match.name,
+          email: match.email,
+          department: match.department ?? '',
+          module: match.module ?? '',
+        })
+      }
+    })
+  }, [authLoading, isAuthenticated, focusUserId, load])
 
   async function save() {
     if (!canManage) return
@@ -116,9 +142,29 @@ export function PeopleDirectoryPanel({
                   Cancel
                 </Button>
               ) : null}
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={loading}
+                onClick={() => void load()}
+              >
+                Refresh
+              </Button>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="mt-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={loading}
+              onClick={() => void load()}
+            >
+              Refresh
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
@@ -134,63 +180,88 @@ export function PeopleDirectoryPanel({
             </tr>
           </thead>
           <tbody>
-            {people.map((p) => (
-              <tr key={p.id} className="border-b border-border/60">
-                <td className="px-4 py-2 font-medium">{p.name}</td>
-                <td className="px-4 py-2">{p.email}</td>
-                <td className="px-4 py-2">{p.department || '—'}</td>
-                <td className="px-4 py-2">{p.module || '—'}</td>
-                <td className="px-4 py-2 text-xs text-muted-foreground">
-                  {p.userId ? 'Yes' : 'No'}
-                </td>
-                <td className="px-4 py-2 text-right">
-                  {canManage ? (
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingId(p.id)
-                          setForm({
-                            name: p.name,
-                            email: p.email,
-                            department: p.department ?? '',
-                            module: p.module ?? '',
-                          })
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          void deletePerson(getAccessToken(), p.id)
-                            .then(load)
-                            .then(() => toast.success('Removed'))
-                            .catch((e) =>
-                              toast.error(
-                                e instanceof Error ? e.message : 'Delete failed',
-                              ),
-                            )
-                        }
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-            {!people.length ? (
+            {loading ? (
               <tr>
                 <td
                   colSpan={6}
                   className="px-4 py-8 text-center text-muted-foreground"
                 >
-                  No people yet. Add module owners so you can assign RFP questions.
+                  Loading people…
+                </td>
+              </tr>
+            ) : null}
+            {!loading && loadError ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-destructive"
+                >
+                  {loadError}
+                </td>
+              </tr>
+            ) : null}
+            {!loading &&
+              !loadError &&
+              people.map((p) => (
+                <tr key={p.id} className="border-b border-border/60">
+                  <td className="px-4 py-2 font-medium">{p.name}</td>
+                  <td className="px-4 py-2">{p.email}</td>
+                  <td className="px-4 py-2">{p.department || '—'}</td>
+                  <td className="px-4 py-2">{p.module || '—'}</td>
+                  <td className="px-4 py-2 text-xs text-muted-foreground">
+                    {p.userId ? 'Yes' : 'No'}
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    {canManage ? (
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditingId(p.id)
+                            setForm({
+                              name: p.name,
+                              email: p.email,
+                              department: p.department ?? '',
+                              module: p.module ?? '',
+                            })
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            void deletePerson(getAccessToken(), p.id)
+                              .then(load)
+                              .then(() => toast.success('Removed'))
+                              .catch((e) =>
+                                toast.error(
+                                  e instanceof Error
+                                    ? e.message
+                                    : 'Delete failed',
+                                ),
+                              )
+                          }
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            {!loading && !loadError && !people.length ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-muted-foreground"
+                >
+                  No people yet. Add module owners so you can assign RFP
+                  questions. If you just seeded, click Refresh.
                 </td>
               </tr>
             ) : null}

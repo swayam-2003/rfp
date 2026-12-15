@@ -4,7 +4,9 @@ export function splitRequirementBlocks(text: string): string[] {
   if (!trimmed) return []
 
   const byClause = trimmed
-    .split(/(?=\b\d+\.\d+(?:\.\d+)?\.?\s)/)
+    .split(
+      /(?=\b(?:Q\d+(?:\.\d+)*\/\d+(?:\.\d+)*\.?\s|\d+\.\d+(?:\.\d+)*\s))/i,
+    )
     .map((s) => s.trim())
     .filter((s) => s.length >= 12)
 

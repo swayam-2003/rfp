@@ -1,4 +1,9 @@
 import ExcelJS from 'exceljs';
+import {
+  expandOversizedRequirements,
+  extractLeadingRef,
+  splitNumberedRequirementText,
+} from './requirement-split.util';
 
 export type SheetColumnMap = {
   header: number;
@@ -92,8 +97,27 @@ function sheetRequirements(
       map.response >= 0 ? String(values[map.response] ?? '').trim() : '';
     const compliance =
       map.compliance >= 0 ? String(values[map.compliance] ?? '').trim() : '';
+    const baseRef = map.ref >= 0 ? String(values[map.ref] ?? '').trim() : '';
+    const parts = splitNumberedRequirementText(text);
+    if (parts.length > 1) {
+      parts.forEach((part, idx) => {
+        reqs.push({
+          ref:
+            extractLeadingRef(part) ||
+            (baseRef ? `${baseRef}.${idx + 1}` : String(rowNumber)),
+          section: section || lastSection,
+          text: part,
+          mandatory: /\b(shall|must|mandatory)\b/i.test(part),
+          row: rowNumber,
+          sheet: sheet.name,
+          answer: idx === 0 ? answer : '',
+          compliance: idx === 0 ? compliance : '',
+        });
+      });
+      return;
+    }
     reqs.push({
-      ref: map.ref >= 0 ? String(values[map.ref] ?? '').trim() : '',
+      ref: baseRef,
       section: section || lastSection,
       text,
       mandatory: /\b(shall|must|mandatory)\b/i.test(text),
@@ -103,7 +127,7 @@ function sheetRequirements(
       compliance,
     });
   });
-  return reqs;
+  return expandOversizedRequirements(reqs);
 }
 
 export async function parseExcelBuffer(

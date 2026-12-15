@@ -5,9 +5,25 @@ import { RfpAiCompletionService } from '../ai/rfp-ai-completion.service';
 import { RfpWorkspaceService } from '../rfp-workspace/rfp-workspace.service';
 import { CreateRfpFromUploadDto } from './dto/create-rfp-from-upload.dto';
 import {
+  dedupeRequirements,
+  expandOversizedRequirements,
+  looksLumpedRequirements,
+} from './requirement-split.util';
+import {
   heuristicRequirementsFromText,
   parseExcelBuffer,
 } from './spreadsheet.parser';
+
+type ParsedReq = {
+  ref: string;
+  section: string;
+  text: string;
+  mandatory: boolean;
+  answer: string;
+  compliance: string;
+  row: number;
+  sheet: string;
+};
 
 @Injectable()
 export class RfpIngestService {
@@ -20,76 +36,128 @@ export class RfpIngestService {
     const name = file.originalname ?? 'upload';
     const lower = name.toLowerCase();
     if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      const workbook = await parseExcelBuffer(file.buffer, name);
-      // Excel rows → try AI enrichment for Q/A split when user present
-      if (user && workbook.requirements.length) {
-        try {
-          const asText = workbook.requirements
-            .slice(0, 120)
-            .map(
-              (r, i) =>
-                `${i + 1}. [${r.ref || ''}] ${r.section || ''} :: ${r.text}`,
-            )
-            .join('\n');
-          const extracted = await this.aiCompletion.extractRfpDocument(
+      return this.parseExcelUpload(file, name, user);
+    }
+    return this.parseTextUpload(file, name, user);
+  }
+
+  private async parseExcelUpload(
+    file: Express.Multer.File,
+    name: string,
+    user?: AuthUser,
+  ) {
+    const workbook = await parseExcelBuffer(file.buffer, name);
+    const excelReqs = expandOversizedRequirements(
+      workbook.requirements.map((r) => ({
+        ...r,
+        answer: r.answer ?? '',
+        compliance: r.compliance ?? '',
+      })),
+    );
+
+    if (user && excelReqs.length) {
+      const asText = excelReqs
+        .slice(0, 250)
+        .map((r, i) => `${i + 1}. [${r.ref || ''}] ${r.section || ''} :: ${r.text}`)
+        .join('\n');
+      try {
+        const extracted =
+          await this.aiCompletion.extractUploadedDocumentClassic(
             user,
             name,
             asText,
           );
-          if (extracted.requirements.length >= workbook.requirements.length * 0.5) {
-            return {
-              kind: 'excel' as const,
-              fileName: name,
-              card: extracted.card,
-              libraryPairs: extracted.libraryPairs,
-              requirements: extracted.requirements.map((row, index) => ({
-                ref: row.ref,
-                section: row.section,
-                text: row.text,
-                mandatory: row.mandatory,
-                answer: row.answer,
-                compliance: row.compliance,
-                row: index + 1,
-                sheet: 'ai',
-              })),
-              previewRows: extracted.requirements
-                .slice(0, 4)
-                .map((r) => r.text),
-            };
-          }
-        } catch {
-          // fall through to raw excel parse
+        const aiReqs = dedupeRequirements(
+          expandOversizedRequirements(extracted.requirements),
+        );
+        if (
+          aiReqs.length >= Math.max(5, Math.floor(excelReqs.length * 0.35)) &&
+          !looksLumpedRequirements(aiReqs)
+        ) {
+          return this.excelParseResult(
+            name,
+            extracted.card,
+            extracted.libraryPairs,
+            aiReqs,
+          );
         }
+      } catch {
+        // use structured excel rows
       }
-      const requirements = workbook.requirements.map((r) => ({
-        ...r,
-        answer: r.answer ?? '',
-        compliance: r.compliance ?? '',
-      }));
-      const libraryPairs = requirements
-        .filter((r) => (r.answer ?? '').trim().length >= 12)
-        .map((r) => ({
-          q: r.text,
-          a: String(r.answer).trim(),
-          tags: [r.section, 'from RFP'].filter(Boolean),
-          section: r.section,
-        }));
-      return {
-        kind: 'excel' as const,
-        fileName: name,
-        card: {},
-        libraryPairs,
-        requirements,
-        previewRows: workbook.previewRows,
-      };
     }
 
-    const text = await extractUploadText(file);
-    let requirements = heuristicRequirementsFromText(text).map((r) => ({
-      ...r,
-      answer: '',
-      compliance: '',
+    return this.excelParseResult(name, {}, [], excelReqs);
+  }
+
+  private excelParseResult(
+    fileName: string,
+    card: Record<string, string>,
+    libraryPairs: Array<{
+      q: string;
+      a: string;
+      tags: string[];
+      section: string;
+    }>,
+    requirements: Array<{
+      ref?: string;
+      section?: string;
+      text: string;
+      mandatory?: boolean;
+      answer?: string;
+      compliance?: string;
+      row?: number;
+      sheet?: string;
+    }>,
+  ) {
+    const rows = requirements.map((r, index) => ({
+      ref: r.ref ?? '',
+      section: r.section ?? '',
+      text: r.text,
+      mandatory: Boolean(r.mandatory),
+      answer: String(r.answer ?? ''),
+      compliance: String(r.compliance ?? ''),
+      row: r.row ?? index + 1,
+      sheet: r.sheet ?? 'sheet',
     }));
+    const library =
+      libraryPairs.length > 0
+        ? libraryPairs
+        : rows
+            .filter((r) => r.answer.trim().length >= 12)
+            .map((r) => ({
+              q: r.text,
+              a: r.answer,
+              tags: [r.section, 'from RFP'].filter(Boolean),
+              section: r.section,
+            }));
+    return {
+      kind: 'excel' as const,
+      fileName,
+      card,
+      libraryPairs: library,
+      requirements: rows,
+      previewRows: rows.slice(0, 4).map((r) => r.text),
+    };
+  }
+
+  private async parseTextUpload(
+    file: Express.Multer.File,
+    name: string,
+    user?: AuthUser,
+  ) {
+    const text = await extractUploadText(file);
+    let requirements: ParsedReq[] = expandOversizedRequirements(
+      heuristicRequirementsFromText(text).map((r) => ({
+        ref: r.ref,
+        section: r.section,
+        text: r.text,
+        mandatory: r.mandatory,
+        row: r.row,
+        sheet: r.sheet,
+        answer: '',
+        compliance: '',
+      })),
+    );
     let card: Record<string, string> = {};
     let libraryPairs: Array<{
       q: string;
@@ -100,19 +168,23 @@ export class RfpIngestService {
 
     if (user && text.length > 200) {
       try {
-        const extracted = await this.aiCompletion.extractUploadedDocumentClassic(
-          user,
-          name,
-          text,
-        );
+        const extracted =
+          await this.aiCompletion.extractUploadedDocumentClassic(
+            user,
+            name,
+            text,
+          );
         card = extracted.card;
         libraryPairs = extracted.libraryPairs;
-        const looksLumped =
-          extracted.requirements.length > 0 &&
-          extracted.requirements.length <= 3 &&
-          Math.max(...extracted.requirements.map((r) => r.text.length)) > 2_000;
-        if (extracted.requirements.length && !looksLumped) {
-          requirements = extracted.requirements.map((row, index) => ({
+        const aiReqs = dedupeRequirements(
+          expandOversizedRequirements(extracted.requirements),
+        );
+        if (
+          aiReqs.length &&
+          !looksLumpedRequirements(aiReqs) &&
+          aiReqs.length >= requirements.length
+        ) {
+          requirements = aiReqs.map((row, index) => ({
             ref: row.ref,
             section: row.section,
             text: row.text,
@@ -122,11 +194,27 @@ export class RfpIngestService {
             row: index + 1,
             sheet: 'ai',
           }));
+        } else if (aiReqs.length && looksLumpedRequirements(aiReqs)) {
+          const split = expandOversizedRequirements(aiReqs);
+          if (split.length > aiReqs.length) {
+            requirements = split.map((row, index) => ({
+              ref: row.ref ?? '',
+              section: row.section ?? '',
+              text: row.text,
+              mandatory: Boolean(row.mandatory),
+              answer: row.answer ?? '',
+              compliance: row.compliance ?? '',
+              row: index + 1,
+              sheet: 'ai-split',
+            }));
+          }
         }
       } catch {
         // keep heuristic results
       }
     }
+
+    requirements = expandOversizedRequirements(requirements);
 
     return {
       kind: 'text' as const,

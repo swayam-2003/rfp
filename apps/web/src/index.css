@@ -80,24 +80,46 @@
   background: color-mix(in srgb, var(--sidebar-border) 70%, transparent);
 }
 
-html.theme-transition,
-html.theme-transition *:not(path):not(g):not(svg):not(canvas),
-html.theme-transition *::before,
-html.theme-transition *::after {
+/* Smooth theme toggle — View Transitions API (Chrome, Safari 18+) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* Fallback when View Transitions are unavailable — no global !important */
+html.theme-transition body {
   transition:
-    background-color 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-    fill 0.28s ease,
-    stroke 0.28s ease,
-    box-shadow 0.38s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background-color 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html.theme-transition body *:not(svg):not(canvas):not(img):not(video):not(iframe) {
+  transition:
+    background-color 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    fill 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    stroke 0.32s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.theme-transition,
-  html.theme-transition *:not(path):not(g):not(svg):not(canvas),
-  html.theme-transition *::before,
-  html.theme-transition *::after {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  html.theme-transition body,
+  html.theme-transition body * {
     transition: none !important;
   }
 }

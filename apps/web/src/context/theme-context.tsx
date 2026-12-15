@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { applyThemeClass } from '@/lib/apply-theme-class'
 import {
   initialThemeMode,
   readStoredTheme,
@@ -22,20 +23,6 @@ type ThemeContextValue = {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
-
-const TRANSITION_MS = 380
-
-function applyThemeClass(isDark: boolean) {
-  const root = document.documentElement
-  root.classList.add('theme-transition')
-  if (isDark) {
-    root.classList.add('dark')
-  } else {
-    root.classList.remove('dark')
-  }
-  root.style.colorScheme = isDark ? 'dark' : 'light'
-  window.setTimeout(() => root.classList.remove('theme-transition'), TRANSITION_MS)
-}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => initialThemeMode())

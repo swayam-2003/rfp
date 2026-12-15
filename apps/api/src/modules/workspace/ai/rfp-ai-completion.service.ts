@@ -47,6 +47,7 @@ import {
   tokeniseRequirementQuery,
   type KnowledgeCitation,
 } from './knowledge-retrieval.util';
+import { normalizeRfpCardRecord } from '../ingest/normalize-rfp-card.util';
 
 export type { KnowledgeCitation };
 
@@ -120,6 +121,16 @@ export class RfpAiCompletionService {
   private async loadFacts(organizationId: string): Promise<Fact[]> {
     const rows = await this.loadFactsWithIds(organizationId);
     return rows.map((f) => ({ name: f.name, value: f.value }));
+  }
+
+  async listVerticalNames(organizationId: string): Promise<string[]> {
+    const rows = await this.documents.listDocuments(
+      organizationId,
+      WorkspaceCollections.verticals,
+    );
+    return rows
+      .map((row) => String(row.data.name ?? '').trim())
+      .filter((n) => n.length > 1);
   }
 
   private async loadFactsWithIds(organizationId: string) {
@@ -371,15 +382,22 @@ export class RfpAiCompletionService {
         summary: z.string().optional(),
       })
       .passthrough();
+    const verticalNames = await this.listVerticalNames(user.organizationId);
+    const verticals = verticalNames.map((name) => ({ name }));
     try {
-      return await this.ai.generateJson({
+      const raw = await this.ai.generateJson({
         system: EXTRACT_CARD_SYSTEM,
-        user: buildExtractCardPrompt(head, { verticals: [] }),
+        user: buildExtractCardPrompt(head, { verticals }),
         schema: cardSchema,
         purpose: 'extract-rfp-card',
         organizationId: user.organizationId,
         userId: user.userId,
       });
+      const asStrings: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        asStrings[k] = v == null ? '' : String(v);
+      }
+      return normalizeRfpCardRecord(asStrings, verticalNames);
     } catch {
       const firstLine =
         documentText

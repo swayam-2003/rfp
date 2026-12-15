@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,6 +35,17 @@ const CARD_FIELDS: Array<{
   { key: 'mode', label: 'Submission mode' },
   { key: 'contact', label: 'Buyer contact' },
   { key: 'validity', label: 'Bid validity' },
+]
+
+const DEFAULT_VERTICAL_OPTIONS = [
+  'BFSI',
+  'PSU',
+  'Government',
+  'Enterprise',
+  'Healthcare',
+  'Telecom',
+  'Manufacturing',
+  'Other',
 ]
 
 const SOURCE_TYPES = [
@@ -79,8 +91,21 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
   const [card, setCard] = useState<Record<string, string>>({})
   const [deal, setDeal] = useState<Record<string, string>>({})
   const [goReason, setGoReason] = useState(rfp.goReason ?? '')
+  const { data: configuredVerticals = [] } = useLiveDocumentCollection<{
+    id: string
+    name?: string
+  }>('verticals')
+  const verticalOptions = useMemo(() => {
+    const names = new Set<string>(DEFAULT_VERTICAL_OPTIONS)
+    for (const row of configuredVerticals) {
+      if (row.name?.trim()) names.add(row.name.trim())
+    }
+    if (rfp.vertical?.trim()) names.add(rfp.vertical.trim())
+    if (rfp.segment?.trim()) names.add(rfp.segment.trim())
+    return [...names].sort((a, b) => a.localeCompare(b))
+  }, [configuredVerticals, rfp.segment, rfp.vertical])
   const [vertical, setVertical] = useState(
-    String((rfp as { vertical?: string }).vertical ?? rfp.segment ?? ''),
+    String(rfp.vertical ?? rfp.segment ?? ''),
   )
   const [complexity, setComplexity] = useState(
     String((rfp as { complexity?: string }).complexity ?? 'Standard'),
@@ -110,6 +135,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     setAssessment(rfp.assessment ?? null)
     setApproach(formatApproachPlan(rfp.approach))
     setRegretLetter(rfp.regretLetter ?? '')
+    setVertical(String(rfp.vertical ?? rfp.segment ?? ''))
   }, [rfp])
 
   async function persist(patch: Record<string, unknown>) {
@@ -241,15 +267,32 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
             </Button>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field
-              label="Vertical"
-              value={vertical}
-              disabled={!canManage}
-              onChange={setVertical}
-              onBlur={() =>
-                void persist({ vertical, segment: vertical || card.segment })
-              }
-            />
+            <div>
+              <label className="text-xs font-medium" htmlFor="rfp-vertical">
+                Vertical
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                Set from AI when the RFP is uploaded — change if needed
+              </p>
+              <select
+                id="rfp-vertical"
+                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+                value={vertical}
+                disabled={!canManage}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setVertical(next)
+                  void persist({ vertical: next, segment: next || card.segment })
+                }}
+              >
+                <option value="">Select vertical…</option>
+                {verticalOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <Field
               label="Complexity"
               value={complexity}

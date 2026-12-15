@@ -112,6 +112,11 @@ export class CreateRfpFromUploadDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
+  vertical?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
   value?: string;
 
   @ApiProperty({ required: false })

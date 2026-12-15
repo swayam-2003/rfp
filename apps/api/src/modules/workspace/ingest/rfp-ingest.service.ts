@@ -17,6 +17,7 @@ import {
   heuristicRequirementsFromText,
   parseExcelBuffer,
 } from './spreadsheet.parser';
+import { normalizeRfpCardRecord } from './normalize-rfp-card.util';
 
 type ParsedReq = {
   ref: string;
@@ -213,12 +214,20 @@ export class RfpIngestService {
     cardContext: string,
     base: Record<string, string>,
   ): Promise<Record<string, string>> {
-    if (cardContext.length < 40) return base;
+    const verticalNames = await this.aiCompletion.listVerticalNames(
+      user.organizationId,
+    );
+    const normalizedBase = normalizeRfpCardRecord(base, verticalNames);
+    if (cardContext.length < 40) return normalizedBase;
     try {
       const aiCard = await this.aiCompletion.extractCardFromText(user, cardContext);
-      return this.mergeCardRecords(base, aiCard as Record<string, string>);
+      const merged = this.mergeCardRecords(
+        normalizedBase,
+        aiCard as Record<string, string>,
+      );
+      return normalizeRfpCardRecord(merged, verticalNames);
     } catch {
-      return base;
+      return normalizedBase;
     }
   }
 
@@ -256,7 +265,7 @@ export class RfpIngestService {
       libraryPairs.length > 0
         ? libraryPairs
         : rows
-            .filter((r) => isMeaningfulBidderAnswer(r.answer))
+            .filter((r) => isMeaningfulBidderAnswer(r.answer, r.text))
             .map((r) => ({
               q: r.text,
               a: r.answer,
@@ -359,24 +368,34 @@ export class RfpIngestService {
     };
   }
 
-  createRfpFromUpload(user: AuthUser, dto: CreateRfpFromUploadDto) {
-    return this.workspace.createRfpFromRequirements(user, {
-      card: {
-        buyer: dto.buyer,
-        title: dto.title,
-        tenderNo: dto.tenderNo,
-        dueDate: dto.dueDate,
-        summary: dto.summary,
-        segment: dto.segment,
-        value: dto.value,
-        emd: dto.emd,
-        issueDate: dto.issueDate,
-        preBidDate: dto.preBidDate,
-        mode: dto.mode,
-        contact: dto.contact,
-        validity: dto.validity,
-        ...(dto.card ?? {}),
+  async createRfpFromUpload(user: AuthUser, dto: CreateRfpFromUploadDto) {
+    const verticalNames = await this.aiCompletion.listVerticalNames(
+      user.organizationId,
+    );
+    const card = normalizeRfpCardRecord(
+      {
+        buyer: dto.buyer ?? '',
+        title: dto.title ?? '',
+        tenderNo: dto.tenderNo ?? '',
+        dueDate: dto.dueDate ?? '',
+        summary: dto.summary ?? '',
+        segment: dto.segment ?? '',
+        vertical: String(dto.card?.vertical ?? dto.vertical ?? ''),
+        value: dto.value ?? '',
+        emd: dto.emd ?? '',
+        issueDate: dto.issueDate ?? '',
+        preBidDate: dto.preBidDate ?? '',
+        mode: dto.mode ?? '',
+        contact: dto.contact ?? '',
+        validity: dto.validity ?? '',
+        ...Object.fromEntries(
+          Object.entries(dto.card ?? {}).map(([k, v]) => [k, String(v ?? '')]),
+        ),
       },
+      verticalNames,
+    );
+    return this.workspace.createRfpFromRequirements(user, {
+      card,
       deal: dto.deal,
       sourceFile: dto.sourceFile,
       requirements: dto.requirements,

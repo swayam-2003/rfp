@@ -10,6 +10,7 @@ export type IngestParseResult = {
     title?: string
     tenderNo?: string
     segment?: string
+    vertical?: string
     value?: string
     emd?: string
     issueDate?: string

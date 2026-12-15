@@ -158,12 +158,6 @@ Users can also store per-user keys via **Settings → AI & models** when encrypt
 | `pnpm test` | API unit tests (Jest) |
 | `pnpm test:e2e` | API e2e (health, auth) |
 
-**Ingest regression tests** (from `apps/api`):
-
-```bash
-pnpm exec jest spreadsheet-circana.spec.ts merge-parse.spec.ts spreadsheet-sheet-guards.spec.ts
-```
-
 ---
 
 ## Web routes (main)

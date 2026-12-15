@@ -28,6 +28,7 @@ export type WorkspaceRfp = {
   summary?: string
   tenderNo?: string
   segment?: string
+  vertical?: string
   value?: string
   emd?: string
   issueDate?: string
@@ -35,7 +36,6 @@ export type WorkspaceRfp = {
   mode?: string
   contact?: string
   validity?: string
-  vertical?: string
   complexity?: string
   approach?: string | ApproachPlan
   approachEmphasis?: string

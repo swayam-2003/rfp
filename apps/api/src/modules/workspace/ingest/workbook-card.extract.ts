@@ -1,4 +1,5 @@
 import type ExcelJS from 'exceljs';
+import { normalizeIngestDate } from './normalize-ingest-date.util';
 
 export type RfpCardFields = {
   buyer: string;
@@ -92,11 +93,22 @@ function matchField(label: string): keyof RfpCardFields | null {
   return null;
 }
 
+const DATE_FIELDS = new Set<keyof RfpCardFields>([
+  'issueDate',
+  'preBidDate',
+  'dueDate',
+]);
+
 function applyKv(card: RfpCardFields, label: string, value: string): void {
   const field = matchField(label);
   if (!field || !value || card[field]) return;
   if (value.length > 500) return;
-  card[field] = value;
+  let v = value;
+  if (DATE_FIELDS.has(field)) {
+    const norm = normalizeIngestDate(v);
+    if (norm) v = norm;
+  }
+  card[field] = v;
 }
 
 function scanSheetForKv(sheet: ExcelJS.Worksheet, card: RfpCardFields, maxRow = 45): void {

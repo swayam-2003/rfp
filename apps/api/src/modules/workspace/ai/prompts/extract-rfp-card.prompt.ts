@@ -24,6 +24,8 @@ ${rfpHead}`;
 }
 
 export const EXTRACT_CARD_SYSTEM = `Extract the RFP qualification card from procurement text (any sector: government SOC, PSU, enterprise IT).
-Return valid JSON only. Use "" for unknown fields. Dates as YYYY-MM-DD.
-Identify buyer organisation, official tender/RFP number, realistic segment, submission mode (portal name if any), and a plain-language summary of scope.
+Return valid JSON only. Use "" for unknown fields.
+Dates: always output YYYY-MM-DD. Source files often use DD-MM-YYYY or DD/MM/YYYY — convert correctly (day-first for India).
+Pick "vertical" from the allowed list when scope clearly fits (e.g. banking → BFSI, ministry/department → Government or PSU).
+Identify buyer organisation, official tender/RFP number, submission deadlines (dueDate = final bid submission), pre-bid query deadline, issue/publish date.
 For government tenders, buyer is the department/ministry; title is the work order scope line, not the file name.`;

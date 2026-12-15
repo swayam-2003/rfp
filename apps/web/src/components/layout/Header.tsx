@@ -14,6 +14,7 @@ import { GlobalSearchTrigger } from '@/features/search/GlobalSearchDialog'
 import { useAuth } from '@/context/auth-context'
 import { useAssistant } from '@/context/assistant-context'
 import { useSearchDialog } from '@/context/search-dialog-context'
+import { useOptionalStudioSession } from '@/context/studio-session-context'
 import { cn } from '@/lib/utils'
 
 type HeaderProps = {
@@ -30,6 +31,8 @@ export function Header({
   const { user, logout } = useAuth()
   const { openSearch } = useSearchDialog()
   const { showFabAndOpen } = useAssistant()
+  const session = useOptionalStudioSession()
+  const canCreateRfp = session?.can('rfp.create') ?? true
 
   return (
     <header
@@ -111,19 +114,21 @@ export function Header({
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
             <span className="hidden sm:inline">Ask XpediOo</span>
           </Button>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            id="newBtn"
-            className="cursor-pointer gap-1.5"
-            asChild
-          >
-            <Link to="/#home-ingest">
-              <Plus className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="hidden sm:inline">New RFP</span>
-            </Link>
-          </Button>
+          {canCreateRfp ? (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              id="newBtn"
+              className="cursor-pointer gap-1.5"
+              asChild
+            >
+              <Link to="/#home-ingest">
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="hidden sm:inline">New RFP</span>
+              </Link>
+            </Button>
+          ) : null}
           <ThemeToggle />
           <Button
             asChild

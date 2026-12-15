@@ -6,6 +6,7 @@ import { RecentRfpsSidebar } from '@/components/layout/RecentRfpsSidebar'
 import { mainNav, type NavItem } from '@/config/navigation'
 import { Button } from '@/components/ui/button'
 import { useSearchDialog } from '@/context/search-dialog-context'
+import { useOptionalStudioSession } from '@/context/studio-session-context'
 import { childLinkEnd, isChildPathActive, parentNavVariant } from '@/lib/nav-active'
 import {
   collapsedNavTile,
@@ -57,11 +58,17 @@ export function Sidebar({
   const [navQuery, setNavQuery] = useState('')
   const { openSearch } = useSearchDialog()
   const { pathname } = useLocation()
+  const session = useOptionalStudioSession()
 
-  const filteredNav = useMemo(
-    () => mainNav.filter((item) => navMatchesQuery(item, navQuery.trim())),
-    [navQuery],
-  )
+  const filteredNav = useMemo(() => {
+    const q = navQuery.trim()
+    return mainNav.filter((item) => {
+      if (item.to === '/leadership' && session && !session.can('summary.view')) {
+        return false
+      }
+      return navMatchesQuery(item, q)
+    })
+  }, [navQuery, session])
 
   if (overlayMode) {
     return (

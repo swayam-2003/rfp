@@ -6,6 +6,7 @@ import { WorkspaceBackupController } from './admin/workspace-backup.controller';
 import { WorkspaceBackupService } from './admin/workspace-backup.service';
 import { RfpAiCompletionController } from './ai/rfp-ai-completion.controller';
 import { RfpAiCompletionService } from './ai/rfp-ai-completion.service';
+import { AccessConfigService } from './access/access-config.service';
 import { StudioPermissionGuard } from './access/studio-permission.guard';
 import { StudioPermissionService } from './access/studio-permission.service';
 import { WorkspaceAccessService } from './access/workspace-access.service';
@@ -31,7 +32,9 @@ import { RfpWorkspaceController } from './rfp-workspace/rfp-workspace.controller
 import { RfpWorkspaceService } from './rfp-workspace/rfp-workspace.service';
 import { SmeAssignmentController } from './assignments/sme-assignment.controller';
 import { SmeAssignmentService } from './assignments/sme-assignment.service';
+import { StudioSettingsService } from './settings/studio-settings.service';
 import { WorkspaceSettingsController } from './settings/workspace-settings.controller';
+import { TeamDirectoryService } from './users/team-directory.service';
 import { WorkspaceDirectoryController } from './users/workspace-directory.controller';
 
 @Module({
@@ -57,7 +60,10 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
     DocumentSyncService,
     StudioPermissionService,
     StudioPermissionGuard,
+    AccessConfigService,
     WorkspaceAccessService,
+    TeamDirectoryService,
+    StudioSettingsService,
     BlobStorageService,
     WorkspaceDataBootstrap,
     RfpWorkspaceService,
@@ -78,6 +84,8 @@ import { WorkspaceDirectoryController } from './users/workspace-directory.contro
     DocumentRecordRepository,
     WorkspaceAccessService,
     StudioPermissionService,
+    AccessConfigService,
+    TeamDirectoryService,
     RfpWorkspaceService,
   ],
 })

@@ -1,9 +1,23 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/types/auth-user';
+import {
+  CreatePersonDto,
+  UpdatePersonDto,
+} from '../../studio-iam/dto/patch-access-config.dto';
 import { UsersService } from '../../users/users.service';
 import { DocumentRecordRepository } from '../document-store/document-record.repository';
+import { TeamDirectoryService } from './team-directory.service';
 
 @ApiTags('workspace-directory')
 @ApiBearerAuth()
@@ -12,6 +26,7 @@ export class WorkspaceDirectoryController {
   constructor(
     private readonly users: UsersService,
     private readonly documents: DocumentRecordRepository,
+    private readonly team: TeamDirectoryService,
   ) {}
 
   @Get('users')
@@ -34,7 +49,8 @@ export class WorkspaceDirectoryController {
     @CurrentUser() user: AuthUser,
     @Body('ids') ids: string[],
   ) {
-    const out: Record<string, { id: string; name: string; email?: string }> = {};
+    const out: Record<string, { id: string; name: string; email?: string }> =
+      {};
     const orgUsers = await this.users.list(user.organizationId);
     for (const id of ids ?? []) {
       const match = orgUsers.find((u) => u.id === id);
@@ -52,5 +68,38 @@ export class WorkspaceDirectoryController {
       }
     }
     return out;
+  }
+
+  @Get('people')
+  listPeople(@CurrentUser() user: AuthUser) {
+    return this.team.list(user);
+  }
+
+  @Post('people')
+  createPerson(@CurrentUser() user: AuthUser, @Body() body: CreatePersonDto) {
+    return this.team.create(user, body);
+  }
+
+  @Patch('people/:id')
+  updatePerson(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: UpdatePersonDto,
+  ) {
+    return this.team.update(user, id, body);
+  }
+
+  @Delete('people/:id')
+  deletePerson(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.team.remove(user, id);
+  }
+
+  @Get('people/suggest')
+  async suggest(
+    @CurrentUser() user: AuthUser,
+    @Query('text') text?: string,
+  ) {
+    const people = await this.team.list(user);
+    return this.team.suggestOwners(people, text ?? '');
   }
 }

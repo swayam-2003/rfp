@@ -72,6 +72,7 @@ export function RfpWorkspacePage() {
   const pipelineStage = pipelineStageForWorkspaceStep(activeStep)
 
   async function saveToPipeline() {
+    if (!rfp || !id) return
     setSavingPipeline(true)
     try {
       const stage = pipelineStageForWorkspaceStep(activeStep)

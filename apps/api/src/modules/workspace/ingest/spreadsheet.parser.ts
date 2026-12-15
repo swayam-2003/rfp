@@ -10,6 +10,15 @@ import {
   extractCardFromWorkbook,
 } from './workbook-card.extract';
 import { normalizeVendorAnswer } from '../core/vendor-answer.util';
+import {
+  findMatrixHeaderRow,
+  sheetHasComplianceMatrix,
+} from './spreadsheet-header.util';
+import {
+  isInternalTrackerRow,
+  isMetaWorksheet,
+  isPlausibleRequirementText,
+} from './spreadsheet-sheet-guards';
 
 export type SheetColumnMap = {
   headerRow: number;
@@ -65,25 +74,9 @@ function rowHeaderTexts(row: ExcelJS.Row): string[] {
   return headers;
 }
 
-function findHeaderRow(sheet: ExcelJS.Worksheet): number {
-  for (let r = 1; r <= Math.min(25, sheet.rowCount); r++) {
-    const headers = rowHeaderTexts(sheet.getRow(r));
-    const hasReq = headers.some((h) => h?.includes('requirement'));
-    const hasExtra = headers.some(
-      (h) =>
-        h?.includes('mandatory') ||
-        h?.includes('optional') ||
-        h?.includes('availability') ||
-        h?.includes('response') ||
-        h?.includes('compliance'),
-    );
-    if (hasReq && hasExtra) return r;
-  }
-  return 1;
-}
-
-function guessMap(sheet: ExcelJS.Worksheet): SheetColumnMap {
-  const headerRow = findHeaderRow(sheet);
+function guessMap(sheet: ExcelJS.Worksheet): SheetColumnMap | null {
+  const headerRow = findMatrixHeaderRow(sheet);
+  if (headerRow === null) return null;
   const headers = rowHeaderTexts(sheet.getRow(headerRow));
   const find = (needles: string[]) =>
     headers.findIndex(
@@ -131,10 +124,6 @@ function guessMap(sheet: ExcelJS.Worksheet): SheetColumnMap {
   };
 }
 
-function isLegendSheet(name: string): boolean {
-  return /do not touch|legend|dropdown|readme|instruction/i.test(name);
-}
-
 function isHeaderJunk(text: string): boolean {
   const t = text.toLowerCase().trim();
   return (
@@ -159,6 +148,8 @@ function sheetRequirements(
 ): ParsedRequirementRow[] {
   const reqs: ParsedRequirementRow[] = [];
   let lastSection = '';
+  const hasMatrixColumns =
+    map.mandatoryCol >= 0 || map.response >= 0 || map.compliance >= 0;
 
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber <= map.headerRow) return;
@@ -194,15 +185,19 @@ function sheetRequirements(
       map.compliance >= 0 ? (values[map.compliance] ?? '').trim() : '';
     const baseRef = map.ref >= 0 ? (values[map.ref] ?? '').trim() : '';
 
+    if (isInternalTrackerRow(text)) return;
+
     const parts = splitNumberedRequirementText(text);
     const mandatory = mandatoryFromCell(mandatoryCell, text);
 
     const push = (part: string, idx: number, ans: string, comp: string) => {
+      const ref =
+        extractLeadingRef(part) ||
+        baseRef ||
+        (idx > 0 ? `${rowNumber}.${idx}` : String(rowNumber));
+      if (!isPlausibleRequirementText(part, ref, hasMatrixColumns)) return;
       reqs.push({
-        ref:
-          extractLeadingRef(part) ||
-          baseRef ||
-          (idx > 0 ? `${rowNumber}.${idx}` : String(rowNumber)),
+        ref,
         section: lastSection,
         text: part,
         mandatory,
@@ -228,21 +223,27 @@ function sheetRequirements(
 
 function scoreRequirementsSheet(sheet: ExcelJS.Worksheet): number {
   const map = guessMap(sheet);
+  if (!map) return 0;
   return sheetRequirements(sheet, map).length;
 }
 
 function pickPrimarySheet(workbook: ExcelJS.Workbook): ExcelJS.Worksheet {
-  let best = workbook.worksheets[0];
+  let best: ExcelJS.Worksheet | null = null;
   let bestScore = 0;
   for (const sheet of workbook.worksheets) {
-    if (isLegendSheet(sheet.name) || sheet.rowCount < 3) continue;
+    if (isMetaWorksheet(sheet.name) || sheet.rowCount < 3) continue;
+    if (!sheetHasComplianceMatrix(sheet)) continue;
     const score = scoreRequirementsSheet(sheet);
     if (score > bestScore) {
       bestScore = score;
       best = sheet;
     }
   }
-  return best;
+  if (best) return best;
+  const fallback = workbook.worksheets.find(
+    (s) => !isMetaWorksheet(s.name) && sheetHasComplianceMatrix(s),
+  );
+  return fallback ?? workbook.worksheets[0];
 }
 
 export async function parseExcelBuffer(
@@ -253,13 +254,20 @@ export async function parseExcelBuffer(
   await workbook.xlsx.load(buffer);
   const card = extractCardFromWorkbook(workbook, fileName);
 
-  const sheets = workbook.worksheets.filter((s) => s.rowCount > 2 && !isLegendSheet(s.name));
+  const matrixSheets = workbook.worksheets.filter(
+    (s) =>
+      s.rowCount > 2 &&
+      !isMetaWorksheet(s.name) &&
+      sheetHasComplianceMatrix(s),
+  );
   const active = pickPrimarySheet(workbook);
-  const map = guessMap(active);
+  const activeMap = guessMap(active);
 
   const requirements: ParsedRequirementRow[] = [];
-  for (const sheet of sheets) {
-    const m = sheet === active ? map : guessMap(sheet);
+  for (const sheet of matrixSheets) {
+    const m =
+      sheet === active && activeMap ? activeMap : guessMap(sheet);
+    if (!m) continue;
     requirements.push(...sheetRequirements(sheet, m));
   }
 
@@ -276,7 +284,15 @@ export async function parseExcelBuffer(
       rowCount: s.rowCount,
     })),
     activeSheetIndex: workbook.worksheets.indexOf(active),
-    map,
+    map: activeMap ?? {
+      headerRow: 1,
+      text: 2,
+      ref: -1,
+      section: 1,
+      mandatoryCol: -1,
+      compliance: -1,
+      response: -1,
+    },
     card,
     cardContext: buildWorkbookCardContext(workbook, fileName),
     previewRows,

@@ -24,7 +24,9 @@ import type {
   SourceEntry,
 } from '@/features/knowledge/knowledge-types'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
+import { mapFactEntry } from '@/lib/workspace/workspace-document'
 import { cn } from '@/lib/utils'
+import { SourceDocumentPreviewDialog } from '@/features/knowledge/SourceDocumentPreviewDialog'
 
 function fmtDate(v?: string | number) {
   if (!v) return '—'
@@ -46,15 +48,58 @@ export function KnowledgeHubPage() {
   const canManageCerts = can('certs.manage')
   const isAdmin = can('settings.manage')
 
-  const { data: facts = [], refetch: refetchFacts } =
-    useLiveDocumentCollection<FactEntry>('facts')
-  const { data: library = [], refetch: refetchLib } =
-    useLiveDocumentCollection<LibraryEntry>('library')
-  const { data: sources = [], refetch: refetchSources } =
-    useLiveDocumentCollection<SourceEntry>('sources')
-  const { data: media = [] } = useLiveDocumentCollection<MediaEntry>('media')
-  const { data: certs = [] } = useLiveDocumentCollection<CertEntry>('certs')
-  const { data: gaps = [] } = useLiveDocumentCollection<GapEntry>('gaps')
+  const factsQuery = useLiveDocumentCollection<FactEntry>('facts', mapFactEntry)
+  const libraryQuery = useLiveDocumentCollection<LibraryEntry>('library', (row) => {
+    const d = row.data
+    return {
+      id: row.id,
+      q: String(d.q ?? ''),
+      a: String(d.a ?? ''),
+      tags: Array.isArray(d.tags) ? (d.tags as string[]) : [],
+      buyer: String(d.buyer ?? ''),
+      compliance: String(d.compliance ?? ''),
+      reviewed: String(d.reviewed ?? ''),
+      section: String(d.section ?? ''),
+      createdAt: typeof d.createdAt === 'number' ? d.createdAt : undefined,
+    }
+  })
+  const sourcesQuery = useLiveDocumentCollection<SourceEntry>('sources')
+  const mediaQuery = useLiveDocumentCollection<MediaEntry>('media')
+  const certsQuery = useLiveDocumentCollection<CertEntry>('certs')
+  const gapsQuery = useLiveDocumentCollection<GapEntry>('gaps', (row) => {
+    const d = row.data
+    return {
+      id: row.id,
+      q: String(d.q ?? ''),
+      title: String(d.title ?? ''),
+      ref: String(d.ref ?? ''),
+      note: String(d.note ?? ''),
+      type: String(d.type ?? ''),
+      buyer: String(d.buyer ?? ''),
+      status: String(d.status ?? ''),
+      eta: String(d.eta ?? ''),
+      rfpId: String(d.rfpId ?? ''),
+      reqId: String(d.reqId ?? ''),
+    }
+  })
+  const templatesQuery =
+    useLiveDocumentCollection<{ id: string; name?: string; content?: string }>('tpl')
+
+  const facts = factsQuery.data ?? []
+  const library = libraryQuery.data ?? []
+  const sources = sourcesQuery.data ?? []
+  const media = mediaQuery.data ?? []
+  const certs = certsQuery.data ?? []
+  const gaps = gapsQuery.data ?? []
+  const templates = templatesQuery.data ?? []
+  const refetchFacts = factsQuery.refetch
+  const refetchLib = libraryQuery.refetch
+  const refetchSources = sourcesQuery.refetch
+
+  function countLabel(n: number, loading: boolean) {
+    if (loading && n === 0) return '…'
+    return String(n)
+  }
 
   const [tab, setTab] = useState('facts')
   const [libq, setLibq] = useState('')
@@ -127,28 +172,46 @@ export function KnowledgeHubPage() {
         >
           <TabsTrigger value="facts">
             Approved facts{' '}
-            <span className="ml-1 text-muted-foreground">{facts.length}</span>
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(facts.length, factsQuery.isLoading)}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="library">
             Answer library{' '}
-            <span className="ml-1 text-muted-foreground">{library.length}</span>
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(library.length, libraryQuery.isLoading)}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="docs">
             Source documents{' '}
-            <span className="ml-1 text-muted-foreground">{sources.length}</span>
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(sources.length, sourcesQuery.isLoading)}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="media">
             Diagrams & images{' '}
-            <span className="ml-1 text-muted-foreground">{media.length}</span>
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(media.length, mediaQuery.isLoading)}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="certs">
             Certificates{' '}
-            <span className="ml-1 text-muted-foreground">{certs.length}</span>
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(certs.length, certsQuery.isLoading)}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="tpl">
+            Golden template{' '}
+            <span className="ml-1 text-muted-foreground">
+              {countLabel(templates.length, templatesQuery.isLoading)}
+            </span>
           </TabsTrigger>
           {canSeeGaps ? (
             <TabsTrigger value="gaps">
               Product gaps{' '}
-              <span className="ml-1 text-muted-foreground">{gaps.length}</span>
+              <span className="ml-1 text-muted-foreground">
+                {countLabel(gaps.length, gapsQuery.isLoading)}
+              </span>
             </TabsTrigger>
           ) : null}
         </TabsList>
@@ -169,58 +232,53 @@ export function KnowledgeHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedFacts.map((f) => (
-                    <tr key={f.id} className="border-b border-border/60">
-                      <td className="py-1.5 pr-2">
-                        <Input
-                          className="h-9"
-                          defaultValue={f.name ?? ''}
-                          disabled={!canEdit}
-                          onBlur={(e) => {
-                            if (!canEdit) return
-                            const name = e.target.value.trim()
-                            if (name === (f.name ?? '')) return
-                            void saveFact(getAccessToken(), f.id, {
-                              name,
-                              value: f.value ?? '',
-                            }).then(() => refetchFacts())
-                          }}
-                        />
-                      </td>
-                      <td className="py-1.5 pr-2">
-                        <Input
-                          className="h-9"
-                          defaultValue={f.value ?? ''}
-                          disabled={!canEdit}
-                          onBlur={(e) => {
-                            if (!canEdit) return
-                            const value = e.target.value.trim()
-                            if (value === (f.value ?? '')) return
-                            void saveFact(getAccessToken(), f.id, {
-                              name: f.name ?? '',
-                              value,
-                            }).then(() => refetchFacts())
-                          }}
-                        />
-                      </td>
-                      <td className="py-1.5 text-right">
-                        {canEdit ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              void deleteFact(getAccessToken(), f.id)
-                                .then(() => refetchFacts())
-                                .then(() => toast.success('Fact removed'))
-                            }
-                          >
-                            ×
-                          </Button>
-                        ) : null}
+                  {factsQuery.isLoading ? (
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="py-6 text-center text-muted-foreground"
+                      >
+                        Loading facts…
                       </td>
                     </tr>
-                  ))}
+                  ) : null}
+                  {!factsQuery.isLoading &&
+                    sortedFacts.map((f) => (
+                      <tr key={f.id} className="border-b border-border/60 align-top">
+                        <td className="py-2.5 pr-3 text-sm font-medium text-foreground">
+                          {f.name || '—'}
+                        </td>
+                        <td className="py-2.5 pr-3 text-sm text-foreground whitespace-pre-wrap">
+                          {f.value || '—'}
+                        </td>
+                        <td className="py-2 text-right">
+                          {canEdit ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                void deleteFact(getAccessToken(), f.id)
+                                  .then(() => refetchFacts())
+                                  .then(() => toast.success('Fact removed'))
+                              }
+                            >
+                              ×
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  {!factsQuery.isLoading && !sortedFacts.length ? (
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="py-6 text-center text-muted-foreground"
+                      >
+                        No approved facts yet.
+                      </td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>
@@ -526,26 +584,10 @@ export function KnowledgeHubPage() {
             </div>
           ) : null}
 
-          {viewSource ? (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-              <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-lg border border-border bg-card p-4 shadow-lg">
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="font-semibold">{viewSource.name}</h3>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setViewSource(null)}
-                  >
-                    Close
-                  </Button>
-                </div>
-                <pre className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
-                  {(viewSource.text ?? '').slice(0, 20_000) || 'No preview text.'}
-                </pre>
-              </div>
-            </div>
-          ) : null}
+          <SourceDocumentPreviewDialog
+            source={viewSource}
+            onClose={() => setViewSource(null)}
+          />
         </TabsContent>
 
         <TabsContent value="media" className="mt-4">
@@ -572,16 +614,88 @@ export function KnowledgeHubPage() {
           />
         </TabsContent>
 
+        <TabsContent value="tpl" className="mt-4">
+          <div className="rounded-lg border border-border bg-card p-6">
+            <h3 className="text-base font-semibold">Golden template</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {templates.length
+                ? `${templates.length} template sections on file.`
+                : 'Upload or create the ideal response template that AI uses as a baseline for every new RFP.'}
+            </p>
+            {templates.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                {templates.map((t) => (
+                  <li
+                    key={t.id}
+                    className="rounded-md border border-border bg-muted/20 px-3 py-2"
+                  >
+                    <div className="font-medium text-sm">
+                      {(t as Record<string, unknown>).name as string ?? t.id}
+                    </div>
+                    {(t as Record<string, unknown>).content ? (
+                      <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                        {String((t as Record<string, unknown>).content)}
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </TabsContent>
+
         {canSeeGaps ? (
           <TabsContent value="gaps" className="mt-4">
-            <Emptyish
-              title="Product gaps"
-              body={
-                gaps.length
-                  ? `${gaps.length} gaps tracked.`
-                  : 'Gaps tagged from the Answer step will appear here.'
-              }
-            />
+            <div className="rounded-lg border border-border bg-card p-4">
+              <h3 className="text-base font-semibold">Product gaps</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Requirements we cannot fully meet — tracked from answers and
+                reviews so product can prioritise.
+              </p>
+              {gapsQuery.isLoading ? (
+                <p className="mt-4 text-sm text-muted-foreground">Loading gaps…</p>
+              ) : null}
+              {!gapsQuery.isLoading && !gaps.length ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Gaps tagged from the Answer step will appear here.
+                </p>
+              ) : null}
+              {!gapsQuery.isLoading && gaps.length ? (
+                <ul className="mt-4 max-h-[28rem] space-y-2 overflow-y-auto">
+                  {[...gaps]
+                    .sort((a, b) =>
+                      String(a.buyer ?? '').localeCompare(String(b.buyer ?? '')),
+                    )
+                    .map((g) => {
+                      const title = (g.q || g.title || '').trim() || 'Untitled gap'
+                      return (
+                        <li
+                          key={g.id}
+                          className="rounded-md border border-border bg-background px-3 py-2"
+                        >
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div className="text-sm font-medium text-foreground">
+                              {g.ref ? `${g.ref} · ` : ''}
+                              {title.slice(0, 160)}
+                              {title.length > 160 ? '…' : ''}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {[g.buyer, g.type, g.status, g.eta]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          </div>
+                          {g.note ? (
+                            <p className="mt-1 text-xs text-muted-foreground whitespace-pre-wrap">
+                              {g.note}
+                            </p>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                </ul>
+              ) : null}
+            </div>
           </TabsContent>
         ) : null}
       </Tabs>

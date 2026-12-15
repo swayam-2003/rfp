@@ -42,7 +42,15 @@ export type CertEntry = {
 
 export type GapEntry = {
   id: string
+  /** Classic Studio uses `q` for the gap question text. */
+  q?: string
   title?: string
-  status?: string
+  ref?: string
   note?: string
+  type?: string
+  buyer?: string
+  status?: string
+  eta?: string
+  rfpId?: string
+  reqId?: string
 }

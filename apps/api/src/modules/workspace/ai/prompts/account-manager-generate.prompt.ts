@@ -2,7 +2,7 @@
  * 18 - Add modules to an RFP.
  * Ported from XpediOo Studio amGenerate().
  */
-import { playbookText, type Vertical } from './shared-plumbing';
+import { playbookText, type Vertical } from './prompt-shared-plumbing';
 import { aiAsk } from './writer-generate';
 
 export interface AmGenerateInput {

@@ -2,8 +2,8 @@
  * 03 - Qualify: Assess (Go / No-Go score).
  * Ported from XpediOo Studio assess().
  */
-import { today, factsText, kbContext } from './shared-plumbing';
-import type { Fact, Certificate, KbChunk } from './shared-plumbing';
+import { today, factsText, kbContext } from './prompt-shared-plumbing';
+import type { Fact, Certificate, KbChunk } from './prompt-shared-plumbing';
 
 export interface AssessInput {
   company: string;

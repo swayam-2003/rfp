@@ -5,14 +5,17 @@ import { AiService } from '../../ai/ai.service';
 import { WorkspaceCollections } from '../core/workspace-collections';
 import { DocumentRecordRepository } from '../document-store/document-record.repository';
 import {
-  LIBRARY_FROM_SOURCE_SYSTEM,
-  RFP_DOCUMENT_EXTRACT_SYSTEM,
-} from './rfp-document-extract.prompt';
-import {
   buildXpediOoAssistantSystemPrompt,
   type XpediOoAssistantContext,
 } from './xpedioo-assistant.prompt';
 import {
+  dedupeRequirements,
+  expandOversizedRequirements,
+  focusTextForDraft,
+} from '../ingest/requirement-split.util';
+import {
+  LIBRARY_FROM_SOURCE_SYSTEM,
+  RFP_DOCUMENT_EXTRACT_SYSTEM,
   buildDraftReqsPrompt,
   DRAFT_REQS_SYSTEM,
   buildTutorAskSystemPrompt,
@@ -39,7 +42,6 @@ import {
 
 const CHUNK_SIZE = 9_000;
 const CHUNK_OVERLAP = 300;
-const MAX_REQ_TEXT_CHARS = 1_200;
 
 function chunkDocumentText(text: string): string[] {
   if (!text) return [];
@@ -48,75 +50,6 @@ function chunkDocumentText(text: string): string[] {
     chunks.push(text.slice(i, i + CHUNK_SIZE + CHUNK_OVERLAP));
   }
   return chunks;
-}
-
-function dedupeRequirements<
-  T extends { ref?: string; section?: string; text: string },
->(rows: T[]): T[] {
-  const seen = new Set<string>();
-  return rows.filter((row) => {
-    const key = row.text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 160);
-    if (key.length < 8 || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-/** Split narrative briefs that were returned as one giant "requirement". */
-function expandOversizedRequirements<
-  T extends {
-    ref?: string;
-    section?: string;
-    text: string;
-    mandatory?: boolean;
-    answer?: string;
-    compliance?: string;
-  },
->(rows: T[]): T[] {
-  const out: T[] = [];
-  for (const row of rows) {
-    const text = row.text.trim();
-    if (text.length <= MAX_REQ_TEXT_CHARS) {
-      out.push(row);
-      continue;
-    }
-    const parts = text.split(
-      /\n(?=(?:[A-Z][A-Z0-9 &–—-]{3,}|[A-C]\.\s|Workstream\s+\d|PARTNER BRIEF|PURPOSE|Scope|Executive summary|Confidentiality))/,
-    );
-    const usable = parts.map((p) => p.trim()).filter((p) => p.length >= 20);
-    if (usable.length <= 1) {
-      const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter((p) => p.length >= 40);
-      if (paras.length > 1) {
-        paras.forEach((para, idx) => {
-          out.push({
-            ...row,
-            ref: row.ref || String(idx + 1),
-            section: row.section || inferSectionFromText(para),
-            text: para.slice(0, MAX_REQ_TEXT_CHARS),
-          });
-        });
-        continue;
-      }
-    }
-    usable.forEach((para, idx) => {
-      if (para.length < 15) return;
-      out.push({
-        ...row,
-        ref: row.ref || String(idx + 1),
-        section: row.section || inferSectionFromText(para),
-        text: para.length > MAX_REQ_TEXT_CHARS ? para.slice(0, MAX_REQ_TEXT_CHARS) : para,
-      });
-    });
-  }
-  return out.length ? out : rows;
-}
-
-function inferSectionFromText(text: string): string {
-  const head = text.split('\n')[0]?.trim() ?? '';
-  if (/^Workstream\s+[A-C]/i.test(head)) return head.slice(0, 80);
-  if (/^[A-C]\.\s/.test(head)) return head.slice(0, 80);
-  if (head.length < 60) return head;
-  return '';
 }
 
 const extractedReqSchema = z.object({
@@ -251,14 +184,15 @@ export class RfpAiCompletionService {
       draftInput?.facts && draftInput.facts.length > 0
         ? draftInput.facts
         : await this.loadFacts(user.organizationId);
+    const focusText = focusTextForDraft(requirementText);
+    const kbQuery = [draftInput?.rfpTitle, draftInput?.segment, focusText]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 500);
     const kb =
       draftInput?.kbText && draftInput.kbText.trim()
         ? { packed: draftInput.kbText }
-        : await this.loadLibraryChunks(
-            user.organizationId,
-            requirementText,
-            6_500,
-          );
+        : await this.loadLibraryChunks(user.organizationId, kbQuery, 7_500, 100);
 
     const system = DRAFT_REQS_SYSTEM || (
       'You draft RFP bidder responses for XpediOo. Write a clear answer body like the Knowledge hub Answer library (concise, professional). compliance is one of: Fully Compliant, Partially Compliant, Customisation, Third-party, Roadmap, Not Compliant, Needs input. confidence: High = knowledge states it directly; Medium = reasonably inferred; Low = weak support. Return JSON with: answer, compliance, confidence, source.'
@@ -280,7 +214,7 @@ export class RfpAiCompletionService {
       facts,
       certs: draftInput?.certs ?? [],
       kbText: kb.packed || '(no matching knowledge found)',
-      requirements: [{ id: 'req', ref: '', text: requirementText }],
+      requirements: [{ id: 'req', ref: '', text: focusText }],
       instruction: draftInput?.instruction,
     });
 

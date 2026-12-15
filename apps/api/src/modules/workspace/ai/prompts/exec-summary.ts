@@ -8,7 +8,7 @@ import {
   type Fact,
   type Certificate,
   type KbChunk,
-} from './shared-plumbing';
+} from './prompt-shared-plumbing';
 import { isDeviation } from './rating';
 
 export interface ExecSummaryInput {

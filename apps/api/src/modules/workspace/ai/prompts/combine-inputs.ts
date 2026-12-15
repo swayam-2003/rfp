@@ -2,7 +2,7 @@
  * 10 - Answer: combine colleague inputs.
  * Ported from XpediOo Studio combineInputs().
  */
-import { factsText, type Fact, type Certificate } from './shared-plumbing';
+import { factsText, type Fact, type Certificate } from './prompt-shared-plumbing';
 
 export interface ColleagueReply {
   personName: string;

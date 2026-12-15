@@ -2,7 +2,7 @@
  * 09 - Answer: SME confirm writes the buyer answer.
  * Ported from XpediOo Studio smeWrite().
  */
-import { factsText, type Fact, type Certificate } from './shared-plumbing';
+import { factsText, type Fact, type Certificate } from './prompt-shared-plumbing';
 import { smeLead } from './rating';
 
 export function buildSmeWritePrompt(

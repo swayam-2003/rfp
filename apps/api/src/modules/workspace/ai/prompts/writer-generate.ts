@@ -2,7 +2,7 @@
  * 17 - RFP writer: generate questions for a buyer RFP.
  * Ported from XpediOo Studio writerGenerate().
  */
-import { playbookText, type Vertical } from './shared-plumbing';
+import { playbookText, type Vertical } from './prompt-shared-plumbing';
 
 const AI_SKIP = /commercial|licen[cs]ing|implementation|training/i;
 

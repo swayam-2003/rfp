@@ -2,109 +2,96 @@
  * Barrel re-export for all XpediOo Studio AI prompts.
  */
 
-// Shared plumbing & helpers
-export * from './shared-plumbing';
+export * from './prompt-shared-plumbing';
 export * from './rating';
 
-// 01 – Extract card
+export {
+  RFP_DOCUMENT_EXTRACT_SYSTEM,
+  LIBRARY_FROM_SOURCE_SYSTEM,
+} from './document-extract.prompt';
+
 export {
   buildExtractCardPrompt,
   EXTRACT_CARD_SYSTEM,
   type ExtractCardInput,
-} from './extract-card';
+} from './extract-rfp-card.prompt';
 
-// 02 – Requirements from text
 export {
   buildReqsFromTextPrompt,
   REQS_FROM_TEXT_SYSTEM,
-} from './reqs-from-text';
+} from './requirements-from-text.prompt';
 
-// 03 – Assess (Go / No-Go)
 export {
   buildAssessPrompt,
   ASSESS_SYSTEM,
   type AssessInput,
 } from './assess';
 
-// 04 – Decision / regret letter
 export { buildRegretLetterPrompt, DECIDE_SYSTEM } from './decide';
 
-// 05 – Vertical approach plan
 export {
   buildGenApproachPrompt,
   GEN_APPROACH_SYSTEM,
   type GenApproachInput,
-} from './gen-approach';
+} from './generate-approach.prompt';
 
-// 06 – Draft with AI (main answering engine)
 export {
   buildDraftReqsPrompt,
   DRAFT_REQS_SYSTEM,
   type DraftReqsInput,
-} from './draft-reqs';
+} from './draft-requirements.prompt';
 
-// 07 – Quick rewrites
 export {
   buildRewriteCurrentPrompt,
   REWRITE_CURRENT_SYSTEM,
 } from './rewrite-current';
 
-// 08 – Guided redraft
 export {
   buildGuidedRedraftPrompt,
   GUIDED_REDRAFT_SYSTEM,
 } from './guided-redraft';
 
-// 09 – SME confirm write
 export { buildSmeWritePrompt, SME_WRITE_SYSTEM } from './sme-write';
 
-// 10 – Combine colleague inputs
 export {
   buildCombineInputsPrompt,
   COMBINE_INPUTS_SYSTEM,
   type ColleagueReply,
 } from './combine-inputs';
 
-// 11 – Recommend owners (routing)
 export {
   buildRecommendOwnersPrompt,
   RECOMMEND_OWNERS_SYSTEM,
   type TeamOrPerson,
 } from './recommend-owners';
 
-// 12 – Executive summary
 export {
   buildExecSummaryPrompt,
   EXEC_SUMMARY_SYSTEM,
   type ExecSummaryInput,
 } from './exec-summary';
 
-// 13 – Stakeholder emails
 export {
   buildGenEmailsPrompt,
   GEN_EMAILS_SYSTEM,
   type GenEmailsInput,
   type EmailTeam,
-} from './gen-emails';
+} from './generate-emails.prompt';
 
-// 14 – Management summary narrative
 export {
   buildOpenSummaryPrompt,
   OPEN_SUMMARY_SYSTEM,
   type OpenSummaryInput,
 } from './open-summary';
 
-// 15 – Product gaps grouped
 export {
   buildGapsGroupPrompt,
   GAPS_GROUP_SYSTEM,
   type GapItem,
 } from './gaps-group';
 
-// 16 – Vertical playbook auto-fill
-export { buildEditVertPrompt, EDIT_VERT_SYSTEM } from './edit-vert';
+export { buildEditVertPrompt, EDIT_VERT_SYSTEM } from './edit-vertical.prompt';
 
-// 17 – RFP writer: generate questions
 export {
   buildWriterGeneratePrompt,
   buildWriterSectionsPrompt,
@@ -113,22 +100,19 @@ export {
   type WriterGenerateInput,
 } from './writer-generate';
 
-// 18 – Add modules
 export {
   buildAmGeneratePrompt,
   AM_GENERATE_SYSTEM,
   type AmGenerateInput,
-} from './am-generate';
+} from './account-manager-generate.prompt';
 
-// 19 – Import features
 export {
   buildImpRunRewritePrompt,
   buildImpRunDedupePrompt,
   IMP_RUN_SYSTEM,
   type ImpRunRewriteInput,
-} from './imp-run';
+} from './implementation-import.prompt';
 
-// 20 – Help assistant (tutor)
 export {
   buildTutorAskSystemPrompt,
   buildTutorAskUserMessage,
@@ -137,9 +121,6 @@ export {
   type TutorContext,
 } from './tutor-ask';
 
-// ---------------------------------------------------------------------------
-// Union type of all Studio AI feature IDs
-// ---------------------------------------------------------------------------
 export type StudioAiFeatureId =
   | 'extract-card'
   | 'reqs-from-text'

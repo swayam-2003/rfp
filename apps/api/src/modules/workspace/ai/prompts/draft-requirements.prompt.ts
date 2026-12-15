@@ -8,7 +8,7 @@ import {
   type Fact,
   type Certificate,
   type Vertical,
-} from './shared-plumbing';
+} from './prompt-shared-plumbing';
 
 export interface DraftReqsInput {
   company: string;

@@ -2,7 +2,7 @@
  * 07 - Answer: quick rewrites (Shorter / More detail / Formal).
  * Ported from XpediOo Studio rewriteCurrent().
  */
-import { factsText, type Fact, type Certificate } from './shared-plumbing';
+import { factsText, type Fact, type Certificate } from './prompt-shared-plumbing';
 
 export function buildRewriteCurrentPrompt(
   instruction: string,

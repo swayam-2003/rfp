@@ -2,7 +2,7 @@
  * 08 - Answer: guided redraft (your note to the AI).
  * Ported from XpediOo Studio guidedRedraft().
  */
-import { factsText, type Fact, type Certificate } from './shared-plumbing';
+import { factsText, type Fact, type Certificate } from './prompt-shared-plumbing';
 
 export function buildGuidedRedraftPrompt(
   product: string,

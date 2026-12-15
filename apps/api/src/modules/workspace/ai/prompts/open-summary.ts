@@ -2,7 +2,7 @@
  * 14 - Leadership: management summary narrative.
  * Ported from XpediOo Studio openSummary().
  */
-import { today } from './shared-plumbing';
+import { today } from './prompt-shared-plumbing';
 
 export interface OpenSummaryInput {
   factsJson: string;

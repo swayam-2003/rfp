@@ -2,7 +2,7 @@
  * 01 - Read the RFP: pull out the RFP card.
  * Ported from XpediOo Studio extractCard().
  */
-import { today, type Vertical } from './shared-plumbing';
+import { today, type Vertical } from './prompt-shared-plumbing';
 
 export interface ExtractCardInput {
   verticals: Vertical[];

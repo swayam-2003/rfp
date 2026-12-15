@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,48 +10,79 @@ import {
   autoAfterGo,
   createRfpFromIngest,
   createSampleRfp,
-  parseIngestFile,
   patchRfpHeader,
   type IngestParseResult,
 } from '@/features/rfp-workspace/api/rfp-workspace-api'
+import {
+  INGEST_ACCEPT,
+  uploadAndParseIngestFiles,
+  type IngestUploadProgress,
+} from '@/lib/upload/ingest-chunk-upload'
+import { cn } from '@/lib/utils'
 
 type PostCreateMode = 'qualify' | 'assess' | 'draft'
+
+const idleProgress: IngestUploadProgress = {
+  phase: 'idle',
+  filesTotal: 0,
+  filesDone: 0,
+  bytesTotal: 0,
+  bytesUploaded: 0,
+}
 
 export function RfpIngestPanel() {
   const { getAccessToken } = useAuth()
   const navigate = useNavigate()
+  const abortRef = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [progress, setProgress] = useState<IngestUploadProgress>(idleProgress)
   const [preview, setPreview] = useState<IngestParseResult | null>(null)
   const [title, setTitle] = useState('')
 
-  const onFile = useCallback(
-    async (file: File) => {
+  const uploading =
+    busy && (progress.phase === 'uploading' || progress.phase === 'parsing')
+
+  const cancelUpload = useCallback(() => {
+    abortRef.current?.abort()
+    setStatus('Cancelling…')
+  }, [])
+
+  const onFiles = useCallback(
+    async (fileList: File[]) => {
+      const files = [...fileList]
+      if (!files.length) return
+      abortRef.current = new AbortController()
       setBusy(true)
-      setStatus('Scanning file with AI…')
+      setPreview(null)
+      setStatus('Uploading…')
+      setProgress({ ...idleProgress, phase: 'uploading', filesTotal: files.length })
       try {
-        const parsed = await parseIngestFile(file, getAccessToken())
+        const parsed = await uploadAndParseIngestFiles(files, {
+          token: getAccessToken(),
+          signal: abortRef.current.signal,
+          onProgress: setProgress,
+        })
         setPreview(parsed)
+        const card = parsed.card ?? {}
         setTitle(
-          parsed.card?.title?.trim() ||
-            parsed.fileName.replace(/\.[^.]+$/, ''),
+          (typeof card.title === 'string' && card.title.trim()) ||
+            parsed.fileName.replace(/\.[^.]+$/, '').split(',')[0]?.trim() ||
+            'New RFP',
         )
-        const answered = parsed.requirements.filter(
-          (r) => (r.answer ?? '').trim().length >= 12,
-        ).length
-        const pairs = parsed.libraryPairs?.length ?? 0
         setStatus('')
         toast.success(
-          `Parsed ${parsed.requirements.length} questions` +
-            (answered || pairs
-              ? ` · ${answered + pairs} Q&A for Answer library`
-              : ' · ready to create'),
+          `Parsed ${parsed.requirements.length} requirements from ${files.length} file(s)`,
         )
       } catch (error) {
         setStatus('')
-        toast.error(error instanceof Error ? error.message : 'Could not read file')
+        const msg = error instanceof Error ? error.message : 'Could not read files'
+        if (msg !== 'Upload cancelled') toast.error(msg)
+        else toast.info('Upload cancelled')
       } finally {
         setBusy(false)
+        setProgress(idleProgress)
+        abortRef.current = null
       }
     },
     [getAccessToken],
@@ -65,20 +96,20 @@ export function RfpIngestPanel() {
       setStatus('Creating RFP…')
       const created = await createRfpFromIngest(
         {
-          title: title || card.title,
-          buyer: card.buyer,
-          tenderNo: card.tenderNo,
-          dueDate: card.dueDate,
-          summary: card.summary,
-          segment: card.segment,
-          value: card.value,
-          emd: card.emd,
-          issueDate: card.issueDate,
-          preBidDate: card.preBidDate,
-          mode: card.mode,
-          contact: card.contact,
-          validity: card.validity,
-          card,
+          title: title || (card.title as string),
+          buyer: card.buyer as string | undefined,
+          tenderNo: card.tenderNo as string | undefined,
+          dueDate: card.dueDate as string | undefined,
+          summary: card.summary as string | undefined,
+          segment: card.segment as string | undefined,
+          value: card.value as string | undefined,
+          emd: card.emd as string | undefined,
+          issueDate: card.issueDate as string | undefined,
+          preBidDate: card.preBidDate as string | undefined,
+          mode: card.mode as string | undefined,
+          contact: card.contact as string | undefined,
+          validity: card.validity as string | undefined,
+          card: card as Record<string, unknown>,
           requirements: preview.requirements,
           libraryPairs: preview.libraryPairs ?? [],
           sourceFile: preview.fileName,
@@ -87,7 +118,7 @@ export function RfpIngestPanel() {
       )
 
       if (mode === 'assess' || mode === 'draft') {
-        setStatus('Scoring Go / No-Go with Knowledge hub…')
+        setStatus('Scoring Go / No-Go…')
         try {
           await assessRfp(created.id, getAccessToken())
         } catch {
@@ -96,7 +127,7 @@ export function RfpIngestPanel() {
       }
 
       if (mode === 'draft') {
-        setStatus('Drafting answers from approved facts + library…')
+        setStatus('Drafting answers…')
         try {
           await patchRfpHeader(
             created.id,
@@ -152,6 +183,11 @@ export function RfpIngestPanel() {
     }
   }
 
+  const pct =
+    progress.bytesTotal > 0
+      ? Math.min(100, Math.round((progress.bytesUploaded / progress.bytesTotal) * 100))
+      : 0
+
   return (
     <Card id="home-ingest">
       <CardHeader>
@@ -160,18 +196,21 @@ export function RfpIngestPanel() {
       <CardContent className="space-y-4">
         <div
           data-tour="drop"
-          className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 px-4 py-10 text-center"
+          className={cn(
+            'flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 px-4 py-10 text-center',
+            uploading && 'opacity-80',
+          )}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault()
-            const file = e.dataTransfer.files[0]
-            if (file) void onFile(file)
+            if (uploading) return
+            void onFiles([...e.dataTransfer.files])
           }}
         >
-          <p className="text-sm font-medium">Drop Excel, Word, PDF or CSV</p>
+          <p className="text-sm font-medium">Drop one or more RFP files</p>
           <p className="mt-1 max-w-md text-xs text-muted-foreground">
-            AI scans the file, extracts the RFP card and every question, then you
-            can score Go/No-Go and draft from Approved facts + Answer library.
+            Excel, Word, PDF, CSV — uploaded in chunks with cancel support. Large
+            compliance matrices and annexures are supported.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button
@@ -181,15 +220,16 @@ export function RfpIngestPanel() {
               onClick={() => {
                 const input = document.createElement('input')
                 input.type = 'file'
-                input.accept = '.xlsx,.xls,.csv,.pdf,.docx,.doc,.txt'
+                input.multiple = true
+                input.accept = INGEST_ACCEPT
                 input.onchange = () => {
-                  const file = input.files?.[0]
-                  if (file) void onFile(file)
+                  const list = input.files ? [...input.files] : []
+                  if (list.length) void onFiles(list)
                 }
                 input.click()
               }}
             >
-              Choose file
+              Choose files
             </Button>
             <Button
               type="button"
@@ -199,8 +239,31 @@ export function RfpIngestPanel() {
             >
               Try sample RFP
             </Button>
+            {uploading ? (
+              <Button type="button" variant="outline" onClick={cancelUpload}>
+                Cancel upload
+              </Button>
+            ) : null}
           </div>
-          {status ? (
+          {uploading ? (
+            <div className="mt-4 w-full max-w-md space-y-2">
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width]"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {progress.phase === 'parsing'
+                  ? 'Parsing requirements…'
+                  : progress.currentFileName
+                    ? `Uploading ${progress.currentFileName} · ${progress.filesDone + 1}/${progress.filesTotal} files`
+                    : 'Uploading…'}
+                {' · '}
+                {pct}%
+              </p>
+            </div>
+          ) : status ? (
             <p className="mt-3 text-xs font-medium text-primary">{status}</p>
           ) : null}
         </div>
@@ -209,13 +272,10 @@ export function RfpIngestPanel() {
           <div className="space-y-3 rounded-md border border-border p-3">
             <p className="text-sm">
               <span className="font-medium">{preview.requirements.length}</span>{' '}
-              requirements in{' '}
+              requirements from{' '}
               <span className="font-medium">{preview.fileName}</span>
               {preview.card?.buyer ? (
-                <span className="text-muted-foreground">
-                  {' '}
-                  · {preview.card.buyer}
-                </span>
+                <span className="text-muted-foreground"> · {preview.card.buyer}</span>
               ) : null}
             </p>
             <div>
@@ -229,10 +289,8 @@ export function RfpIngestPanel() {
               />
             </div>
             <ul className="max-h-32 space-y-1 overflow-y-auto text-xs text-muted-foreground">
-              {(
-                preview.previewRows ??
-                preview.requirements.slice(0, 4).map((r) => r.text)
-              ).map((line) => (
+              {(preview.previewRows ??
+                preview.requirements.slice(0, 4).map((r) => r.text)).map((line) => (
                 <li key={line}>• {line.slice(0, 160)}</li>
               ))}
             </ul>
@@ -259,10 +317,15 @@ export function RfpIngestPanel() {
               >
                 Create, Assess & AI-draft answers
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setPreview(null)}
+              >
+                Clear
+              </Button>
             </div>
-            {status ? (
-              <p className="text-xs font-medium text-primary">{status}</p>
-            ) : null}
           </div>
         ) : null}
       </CardContent>

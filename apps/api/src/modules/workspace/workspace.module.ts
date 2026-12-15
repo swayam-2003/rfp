@@ -26,6 +26,10 @@ import { ComplianceExportController } from './export/compliance-export.controlle
 import { ComplianceExportService } from './export/compliance-export.service';
 import { RfpIngestController } from './ingest/rfp-ingest.controller';
 import { RfpIngestService } from './ingest/rfp-ingest.service';
+import { IngestUploadController } from './ingest/upload/ingest-upload.controller';
+import { IngestUploadSessionRepository } from './ingest/upload/ingest-upload-session.repository';
+import { IngestUploadService } from './ingest/upload/ingest-upload.service';
+import { MemoryIngestUploadSessionRepository } from './ingest/upload/memory-ingest-upload-session.repository';
 import { KnowledgeCaptureService } from './rfp-workspace/knowledge-capture.service';
 import { RfpProgressService } from './rfp-workspace/rfp-progress.service';
 import { RfpWorkspaceController } from './rfp-workspace/rfp-workspace.controller';
@@ -49,6 +53,7 @@ import { StudioMemberService } from '../studio-iam/studio-member.service';
     BlobStorageController,
     RfpWorkspaceController,
     RfpIngestController,
+    IngestUploadController,
     NamedCollectionsController,
     WorkspaceDirectoryController,
     WorkspaceBackupController,
@@ -74,6 +79,11 @@ import { StudioMemberService } from '../studio-iam/studio-member.service';
     RfpProgressService,
     KnowledgeCaptureService,
     RfpIngestService,
+    IngestUploadService,
+    {
+      provide: IngestUploadSessionRepository,
+      useClass: MemoryIngestUploadSessionRepository,
+    },
     WorkspaceBackupService,
     RfpAiCompletionService,
     SmeAssignmentService,

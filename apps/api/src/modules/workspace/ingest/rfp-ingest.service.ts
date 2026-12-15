@@ -27,6 +27,29 @@ type ParsedReq = {
   sheet: string;
 };
 
+export type IngestParseResponse = {
+  kind: 'excel' | 'text';
+  fileName: string;
+  card: Record<string, string>;
+  libraryPairs: Array<{
+    q: string;
+    a: string;
+    tags: string[];
+    section: string;
+  }>;
+  requirements: Array<{
+    ref?: string;
+    section?: string;
+    text: string;
+    mandatory?: boolean;
+    answer?: string;
+    compliance?: string;
+    row?: number;
+    sheet?: string;
+  }>;
+  previewRows: string[];
+};
+
 @Injectable()
 export class RfpIngestService {
   constructor(
@@ -34,13 +57,66 @@ export class RfpIngestService {
     private readonly aiCompletion: RfpAiCompletionService,
   ) {}
 
-  async parseUploadedFile(file: Express.Multer.File, user?: AuthUser) {
+  async parseFileBuffer(
+    buffer: Buffer,
+    fileName: string,
+    user?: AuthUser,
+    mimeType?: string,
+  ): Promise<IngestParseResponse> {
+    const file = {
+      buffer,
+      originalname: fileName,
+      mimetype: mimeType ?? '',
+    } as Express.Multer.File;
+    return this.parseUploadedFile(file, user);
+  }
+
+  async parseUploadedFile(
+    file: Express.Multer.File,
+    user?: AuthUser,
+  ): Promise<IngestParseResponse> {
     const name = file.originalname ?? 'upload';
     const lower = name.toLowerCase();
     if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
       return this.parseExcelUpload(file, name, user);
     }
     return this.parseTextUpload(file, name, user);
+  }
+
+  mergeParseResults(results: IngestParseResponse[]): IngestParseResponse {
+    if (!results.length) {
+      throw new Error('No files to merge');
+    }
+    if (results.length === 1) return results[0];
+
+    let card: Record<string, string> = {};
+    const libraryPairs: IngestParseResponse['libraryPairs'] = [];
+    const requirements: IngestParseResponse['requirements'] = [];
+
+    for (const result of results) {
+      card = this.mergeCardRecords(card, result.card ?? {});
+      libraryPairs.push(...(result.libraryPairs ?? []));
+      const fileLabel = result.fileName.replace(/\.[^.]+$/, '');
+      for (const row of result.requirements) {
+        requirements.push({
+          ...row,
+          section: row.section?.trim()
+            ? row.section
+            : fileLabel,
+          sheet: row.sheet ?? fileLabel,
+        });
+      }
+    }
+
+    const mergedReqs = dedupeRequirements(expandOversizedRequirements(requirements));
+    return {
+      kind: results.some((r) => r.kind === 'excel') ? 'excel' : 'text',
+      fileName: results.map((r) => r.fileName).join(', '),
+      card,
+      libraryPairs,
+      requirements: mergedReqs,
+      previewRows: mergedReqs.slice(0, 4).map((r) => r.text),
+    };
   }
 
   private async parseExcelUpload(

@@ -25,7 +25,8 @@ export async function apiRequest<T>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw parseApiError(0, 'Network error', null)
+    const err = parseApiError(0, 'Network error', null)
+    throw Object.assign(new Error(err.message), err)
   }
 
   if (!response.ok) {
@@ -35,7 +36,8 @@ export async function apiRequest<T>(
     } catch {
       // ignore parse errors
     }
-    throw parseApiError(response.status, response.statusText, payload)
+    const err = parseApiError(response.status, response.statusText, payload)
+    throw Object.assign(new Error(err.message), err)
   }
 
   if (response.status === 204) {

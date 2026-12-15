@@ -190,10 +190,14 @@ export async function suggestApproach(rfpId: string, token: string | null) {
   }>(`/workspace/ai/rfps/${rfpId}/approach`, { method: 'POST', token })
 }
 
-export async function decideRegret(rfpId: string, token: string | null) {
+export async function decideRegret(
+  rfpId: string,
+  token: string | null,
+  reason?: string,
+) {
   return apiRequest<{ letter?: string }>(
     `/workspace/ai/rfps/${rfpId}/decide-regret`,
-    { method: 'POST', token },
+    { method: 'POST', body: reason ? { reason } : {}, token },
   )
 }
 

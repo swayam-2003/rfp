@@ -141,6 +141,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     try {
       const result = await assessRfp(rfpId, getAccessToken())
       setAssessment(result)
+      onUpdated()
       toast.success('Assessment complete')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Assessment failed')
@@ -167,6 +168,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           .filter(Boolean)
           .join('\n')
       setApproach(text)
+      onUpdated()
       toast.success('Approach suggested')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Suggestion failed')
@@ -196,7 +198,11 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
 
       if (decision === 'No-Go') {
         try {
-          const regret = await decideRegret(rfpId, getAccessToken())
+          const regret = await decideRegret(
+            rfpId,
+            getAccessToken(),
+            goReason.trim(),
+          )
           if (regret.letter) {
             setRegretLetter(regret.letter)
           }

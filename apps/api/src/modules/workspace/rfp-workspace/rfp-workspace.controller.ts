@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, UsePipes, ValidationPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/types/auth-user';
@@ -31,15 +31,29 @@ export class RfpWorkspaceController {
   }
 
   @Patch(':rfpId')
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: false,
+      forbidNonWhitelisted: false,
+      transform: true,
+    }),
+  )
   patchRfp(
     @CurrentUser() user: AuthUser,
     @Param('rfpId') rfpId: string,
     @Body() body: PatchRfpDto,
   ) {
-    return this.workspace.patchRfp(user, rfpId, body.patch);
+    return this.workspace.patchRfp(user, rfpId, body.patch ?? {});
   }
 
   @Patch(':rfpId/requirements/:requirementId')
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: false,
+      forbidNonWhitelisted: false,
+      transform: true,
+    }),
+  )
   patchRequirement(
     @CurrentUser() user: AuthUser,
     @Param('rfpId') rfpId: string,

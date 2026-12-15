@@ -6,8 +6,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
 import { useStudioSession } from '@/context/studio-session-context'
-import { patchRfpHeader } from '@/features/rfp-workspace/api/rfp-workspace-api'
-import type { WorkspaceRfp } from '@/lib/workspace/rfp-types'
+import {
+  assessRfp,
+  autoAfterGo,
+  decideRegret,
+  patchRfpHeader,
+  suggestApproach,
+} from '@/features/rfp-workspace/api/rfp-workspace-api'
+import type { AssessmentResult, WorkspaceRfp } from '@/lib/workspace/rfp-types'
+import { formatApproachPlan } from '@/lib/workspace/workspace-document'
 import { cn } from '@/lib/utils'
 
 const CARD_FIELDS: Array<{
@@ -79,6 +86,13 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     String((rfp as { complexity?: string }).complexity ?? 'Standard'),
   )
   const [saving, setSaving] = useState(false)
+  const [assessing, setAssessing] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
+  const [assessment, setAssessment] = useState<AssessmentResult | null>(
+    rfp.assessment ?? null,
+  )
+  const [approach, setApproach] = useState(() => formatApproachPlan(rfp.approach))
+  const [regretLetter, setRegretLetter] = useState(rfp.regretLetter ?? '')
 
   useEffect(() => {
     const next: Record<string, string> = {}
@@ -93,6 +107,9 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     }
     setDeal(dealNext)
     setGoReason(rfp.goReason ?? '')
+    setAssessment(rfp.assessment ?? null)
+    setApproach(formatApproachPlan(rfp.approach))
+    setRegretLetter(rfp.regretLetter ?? '')
   }, [rfp])
 
   async function persist(patch: Record<string, unknown>) {
@@ -119,6 +136,56 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
     await persist({ deal: next })
   }
 
+  async function handleAssess() {
+    setAssessing(true)
+    try {
+      const result = await assessRfp(rfpId, getAccessToken())
+      setAssessment(result)
+      await patchRfpHeader(rfpId, { assessment: result }, getAccessToken())
+      toast.success('Assessment complete')
+      onUpdated()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Assessment failed')
+    } finally {
+      setAssessing(false)
+    }
+  }
+
+  async function handleSuggestApproach() {
+    setSuggesting(true)
+    try {
+      const result = await suggestApproach(rfpId, getAccessToken())
+      const text =
+        result.approach ||
+        [
+          result.headline,
+          ...(result.themes ?? []).map((t) => `• ${t}`),
+          '',
+          ...(result.steps ?? []).map((s, i) => `${i + 1}. ${s}`),
+          '',
+          ...(result.watch ?? []).map((w) => `Watch: ${w}`),
+          result.emphasis ? `\nEmphasis: ${result.emphasis}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      setApproach(text)
+      await patchRfpHeader(
+        rfpId,
+        {
+          approach: result,
+          approachEmphasis: result.emphasis ?? '',
+        },
+        getAccessToken(),
+      )
+      toast.success('Approach suggested')
+      onUpdated()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Suggestion failed')
+    } finally {
+      setSuggesting(false)
+    }
+  }
+
   async function decide(decision: 'Go' | 'Go with partner' | 'No-Go') {
     if (!goReason.trim()) {
       toast.error('Add a reason for the decision')
@@ -137,6 +204,31 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
       )
       toast.success(`Marked ${decision}`)
       onUpdated()
+
+      if (decision === 'No-Go') {
+        try {
+          const regret = await decideRegret(rfpId, getAccessToken())
+          if (regret.letter) {
+            setRegretLetter(regret.letter)
+            await patchRfpHeader(
+              rfpId,
+              { regretLetter: regret.letter },
+              getAccessToken(),
+            )
+          }
+        } catch {
+          /* regret letter is optional */
+        }
+      } else {
+        toast.info('Running post-Go automation…')
+        try {
+          await autoAfterGo(rfpId, getAccessToken())
+          toast.success('Post-Go automation finished')
+          onUpdated()
+        } catch {
+          toast.error('Post-Go automation failed — you can continue manually')
+        }
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Update failed')
     }
@@ -148,8 +240,14 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
         <section className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">Vertical and approach</h3>
-            <Button type="button" size="sm" variant="outline" disabled>
-              Suggest an approach
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={suggesting || !canManage}
+              onClick={() => void handleSuggestApproach()}
+            >
+              {suggesting ? 'Suggesting…' : 'Suggest an approach'}
             </Button>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -170,6 +268,16 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
               onBlur={() => void persist({ complexity })}
             />
           </div>
+          {approach ? (
+            <div className="mt-3 rounded-md bg-muted/30 p-3">
+              <div className="text-xs font-medium text-muted-foreground">
+                Suggested approach
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+                {approach}
+              </p>
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -265,9 +373,75 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
             Score fit from the RFP card and your knowledge hub, then record the
             decision.
           </p>
-          <Button type="button" className="mt-3" variant="secondary" disabled>
-            Assess this RFP
+          <Button
+            type="button"
+            className="mt-3"
+            variant="secondary"
+            disabled={assessing || !canManage}
+            onClick={() => void handleAssess()}
+          >
+            {assessing ? 'Assessing…' : 'Assess this RFP'}
           </Button>
+
+          {assessment ? (
+            <div className="mt-4 space-y-2 rounded-md bg-muted/30 p-3">
+              {assessment.score != null ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Fit score
+                  </span>
+                  <span
+                    className={cn(
+                      'text-lg font-bold tabular-nums',
+                      assessment.score >= 70
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : assessment.score >= 40
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-destructive',
+                    )}
+                  >
+                    {assessment.score}/100
+                  </span>
+                </div>
+              ) : null}
+              {assessment.summary ? (
+                <p className="text-sm leading-relaxed">{assessment.summary}</p>
+              ) : null}
+              {assessment.recommendation ? (
+                <div className="text-sm font-medium">
+                  Recommendation: {assessment.recommendation}
+                </div>
+              ) : null}
+              {assessment.factors?.length ? (
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Factors
+                  </div>
+                  <ul className="mt-1 list-inside list-disc text-sm">
+                    {assessment.factors.map((f, i) => (
+                      <li key={i}>
+                        {typeof f === 'string'
+                          ? f
+                          : `${f.name}: ${f.score}/10 — ${f.note}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {assessment.risks?.length ? (
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Risks
+                  </div>
+                  <ul className="mt-1 list-inside list-disc text-sm text-destructive">
+                    {assessment.risks.map((r, i) => (
+                      <li key={i}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="mt-4 border-t border-border pt-4">
             {rfp.goDecision ? (
@@ -288,6 +462,16 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
                     {rfp.goReason}
                   </div>
                 </div>
+                {regretLetter ? (
+                  <div className="rounded-md bg-muted/30 p-3">
+                    <div className="text-xs font-medium text-muted-foreground">
+                      Regret letter
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+                      {regretLetter}
+                    </p>
+                  </div>
+                ) : null}
                 {rfp.goDecision !== 'No-Go' ? (
                   <Button type="button" className="w-full" asChild>
                     <Link to={`/rfps/${rfpId}/workspace/answer`}>
@@ -304,6 +488,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
                       void persist({
                         goDecision: '',
                         goReason: '',
+                        regretLetter: '',
                         stage: 'Qualify',
                       })
                     }

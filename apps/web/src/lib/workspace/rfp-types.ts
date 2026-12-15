@@ -1,3 +1,22 @@
+export type ApproachPlan = {
+  at?: number
+  headline?: string
+  themes?: string[]
+  steps?: string[]
+  watch?: string[]
+  emphasis?: string
+  vertical?: string
+  approach?: string
+}
+
+export type AssessmentResult = {
+  score?: number
+  recommendation?: string
+  factors?: Array<{ name: string; score: number; note: string } | string>
+  risks?: string[]
+  summary?: string
+}
+
 export type WorkspaceRfp = {
   id: string
   buyer?: string
@@ -18,6 +37,10 @@ export type WorkspaceRfp = {
   validity?: string
   vertical?: string
   complexity?: string
+  approach?: string | ApproachPlan
+  approachEmphasis?: string
+  assessment?: AssessmentResult
+  regretLetter?: string
   stats?: {
     total?: number
     approved?: number

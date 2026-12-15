@@ -168,3 +168,44 @@ export async function listCollectionByName(collectionName: string, token: string
     { token },
   )
 }
+
+export async function assessRfp(rfpId: string, token: string | null) {
+  return apiRequest<{
+    score?: number
+    recommendation?: string
+    summary?: string
+    factors?: Array<{ name: string; score: number; note: string }>
+    risks?: string[]
+  }>(`/workspace/ai/rfps/${rfpId}/assess`, { method: 'POST', token })
+}
+
+export async function suggestApproach(rfpId: string, token: string | null) {
+  return apiRequest<{
+    headline?: string
+    themes?: string[]
+    steps?: string[]
+    watch?: string[]
+    emphasis?: string
+    approach?: string
+  }>(`/workspace/ai/rfps/${rfpId}/approach`, { method: 'POST', token })
+}
+
+export async function decideRegret(rfpId: string, token: string | null) {
+  return apiRequest<{ letter?: string }>(
+    `/workspace/ai/rfps/${rfpId}/decide-regret`,
+    { method: 'POST', token },
+  )
+}
+
+export async function autoAfterGo(rfpId: string, token: string | null) {
+  return apiRequest<{ drafted: number; total: number }>(
+    `/workspace/ai/rfps/${rfpId}/auto-after-go`,
+    { method: 'POST', token },
+  )
+}
+
+export async function generateOutcomeEmails(rfpId: string, token: string | null) {
+  return apiRequest<{
+    emails: Array<{ audience: string; subject: string; body: string }>
+  }>(`/workspace/ai/rfps/${rfpId}/emails`, { method: 'POST', token })
+}

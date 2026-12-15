@@ -19,6 +19,10 @@ apps/api/uploads
 # Local customer RFP library — keep on disk only, never publish
 RFP/
 
+# Dev server redirect logs
+apps/api/.api-dev.*.log
+apps/web/.web-dev.*.log
+
 # Binary artifacts (documents, media, installers)
 *.pdf
 *.mp4
@@ -27,3 +31,5 @@ RFP/
 *.pptx
 *.dmg
 *.url
+*.zip
+*.json.bak

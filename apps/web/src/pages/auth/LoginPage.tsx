@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
 import type { ApiError } from '@/lib/api-client'
+import { listOAuthProviders, startGoogleOAuth } from '@/lib/studio/settings-api'
 
 const devSeedEmail = import.meta.env.VITE_DEV_SEED_EMAIL?.trim() ?? ''
 const devSeedPassword = import.meta.env.VITE_DEV_SEED_PASSWORD ?? ''
@@ -19,6 +20,16 @@ export function LoginPage() {
   const [email, setEmail] = useState(import.meta.env.DEV && devSeedEmail ? devSeedEmail : '')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [googleAvailable, setGoogleAvailable] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  useEffect(() => {
+    void listOAuthProviders()
+      .then((rows) =>
+        setGoogleAvailable(rows.some((r) => r.id === 'GOOGLE' || r.id === 'google')),
+      )
+      .catch(() => setGoogleAvailable(false))
+  }, [])
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />
@@ -51,7 +62,9 @@ export function LoginPage() {
             <img src="/logo.svg" alt="" className="h-9 w-9" />
             <CardTitle>Sign in to RFP Studio</CardTitle>
           </div>
-          <CardDescription>Xpedioo workspace — email and password.</CardDescription>
+          <CardDescription>
+            XpediOo workspace — email and password, or Google.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {import.meta.env.DEV && devSeedEmail ? (
@@ -107,6 +120,35 @@ export function LoginPage() {
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
+          {googleAvailable ? (
+            <div className="mt-4 space-y-3">
+              <div className="relative text-center text-xs text-muted-foreground">
+                <span className="bg-card px-2 relative z-10">or</span>
+                <div className="absolute inset-x-0 top-1/2 border-t border-border" />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={googleLoading}
+                onClick={() => {
+                  setGoogleLoading(true)
+                  void startGoogleOAuth()
+                    .then((r) => {
+                      window.location.href = r.url
+                    })
+                    .catch((e) => {
+                      toast.error(
+                        e instanceof Error ? e.message : 'Google sign-in unavailable',
+                      )
+                      setGoogleLoading(false)
+                    })
+                }}
+              >
+                {googleLoading ? 'Redirecting…' : 'Continue with Google'}
+              </Button>
+            </div>
+          ) : null}
           {import.meta.env.DEV ? (
             <p className="mt-4 text-center text-sm text-muted-foreground">
               Need a dev account?{' '}

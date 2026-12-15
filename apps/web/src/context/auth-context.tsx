@@ -39,6 +39,7 @@ type AuthContextValue = {
   }) => Promise<void>
   logout: () => void
   getAccessToken: () => string | null
+  applyTokens: (tokens: AuthTokens) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -124,6 +125,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const applyTokens = useCallback(
+    async (tokens: AuthTokens) => {
+      writeTokens(tokens)
+      await fetchMe(tokens.accessToken)
+    },
+    [fetchMe],
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -133,8 +142,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       getAccessToken,
+      applyTokens,
     }),
-    [user, isLoading, login, register, logout, getAccessToken],
+    [user, isLoading, login, register, logout, getAccessToken, applyTokens],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

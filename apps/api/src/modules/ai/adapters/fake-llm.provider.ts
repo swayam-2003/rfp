@@ -61,15 +61,70 @@ export class FakeLlmProvider extends LlmProvider {
     if (purpose === 'health-check') {
       return { ok: true };
     }
-    if (purpose === 'extract-requirements') {
+    if (
+      purpose === 'extract-requirements' ||
+      purpose === 'extract-rfp-document'
+    ) {
       return {
+        card: {
+          buyer: 'Demo Buyer',
+          title: 'Sample ITSM / ITAM RFP',
+          tenderNo: 'DEMO/2026/001',
+          segment: 'Banking',
+          value: '',
+          emd: '',
+          issueDate: '',
+          dueDate: '',
+          preBidDate: '',
+          mode: '',
+          contact: '',
+          validity: '',
+          summary:
+            'Buyer wants an on-premises ITSM and ITAM platform with asset discovery, CMDB and service desk.',
+        },
         requirements: [
           {
             ref: '1.1',
             section: 'General',
-            text: 'The bidder shall describe deployment options (on-premises and cloud) and data residency.',
+            text: 'Describe deployment options (on-premises and cloud) and data residency.',
             mandatory: true,
+            answer:
+              'Yes. XpediOo deploys on-premises in the customer data centre; cloud and hybrid are also supported with data residency controls.',
+            compliance: 'Fully Compliant',
           },
+          {
+            ref: '2.1',
+            section: 'ITAM',
+            text: 'Data import / export (bulk upload/download) Excel/CSV bulk asset data management',
+            mandatory: true,
+            answer:
+              'Yes. XpediOo supports bulk upload and download of asset data using Excel and CSV files.',
+            compliance: 'Fully Compliant',
+          },
+        ],
+        libraryPairs: [
+          {
+            q: 'Data import / export (bulk upload/download) Excel/CSV bulk asset data management',
+            a: 'Yes. XpediOo supports bulk upload and download of asset data using Excel and CSV files.',
+            tags: ['ITAM', 'from RFP'],
+            section: 'ITAM',
+          },
+        ],
+      };
+    }
+    if (purpose === 'extract-library-from-source') {
+      return {
+        pairs: [
+          {
+            q: 'Active Directory integration',
+            a: 'Native AD management, self-service, audit and endpoint/RDP MFA; no third-party OEM.',
+            tags: ['Identity', 'from document'],
+            section: 'Security',
+          },
+        ],
+        facts: [
+          { name: 'Automation use cases', value: '2,500+' },
+          { name: 'AI change management features', value: '60+' },
         ],
       };
     }

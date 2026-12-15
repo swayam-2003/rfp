@@ -5,6 +5,7 @@ import { UserAiService } from '../users/user-ai.service';
 import { AnthropicLlmProvider } from './adapters/anthropic-llm.provider';
 import { FakeLlmProvider } from './adapters/fake-llm.provider';
 import { GeminiLlmProvider } from './adapters/gemini-llm.provider';
+import { OpenAiLlmProvider } from './adapters/openai-llm.provider';
 import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
 import { LlmProvider } from './ports/llm.provider';
 import type { AiProviderId } from '../users/user-ai.types';
@@ -15,6 +16,7 @@ export class LlmRouterService {
     private readonly userAi: UserAiService,
     private readonly config: AppConfigService,
     private readonly fake: FakeLlmProvider,
+    private readonly openai: OpenAiLlmProvider,
     private readonly anthropic: AnthropicLlmProvider,
     private readonly gemini: GeminiLlmProvider,
     private readonly openrouter: OpenRouterLlmProvider,
@@ -22,6 +24,7 @@ export class LlmRouterService {
 
   private defaultModelFor(provider: AiProviderId): string {
     const ai = this.config.ai;
+    if (provider === 'openai') return ai.openaiDefaultModel;
     if (provider === 'anthropic') return ai.anthropicDefaultModel;
     if (provider === 'gemini') return ai.geminiDefaultModel;
     if (provider === 'openrouter') return ai.openrouterDefaultModel;
@@ -33,6 +36,9 @@ export class LlmRouterService {
     apiKey: string,
     model: string,
   ): LlmProvider {
+    if (provider === 'openai') {
+      return this.openai.withCredentials(apiKey, model);
+    }
     if (provider === 'anthropic') {
       return this.anthropic.withCredentials(apiKey, model);
     }
@@ -47,6 +53,12 @@ export class LlmRouterService {
 
   private orgDefaultProvider(): LlmProvider {
     const ai = this.config.ai;
+    if (ai.llmProvider === 'openai' && ai.openaiApiKey) {
+      return this.openai.withCredentials(
+        ai.openaiApiKey,
+        ai.openaiDefaultModel,
+      );
+    }
     if (ai.llmProvider === 'openrouter' && ai.openrouterApiKey) {
       return this.openrouter.withCredentials(
         ai.openrouterApiKey,
@@ -57,6 +69,13 @@ export class LlmRouterService {
       return this.anthropic.withCredentials(
         ai.anthropicApiKey,
         ai.anthropicDefaultModel,
+      );
+    }
+    // Prefer OpenAI if key present even when provider mis-set in older .env
+    if (ai.openaiApiKey) {
+      return this.openai.withCredentials(
+        ai.openaiApiKey,
+        ai.openaiDefaultModel,
       );
     }
     return this.fake;
@@ -82,11 +101,13 @@ export class LlmRouterService {
     const apiKey =
       input.apiKey?.trim() ||
       stored.apiKey ||
-      (provider === 'openrouter'
-        ? this.config.ai.openrouterApiKey
-        : provider === 'anthropic'
-          ? this.config.ai.anthropicApiKey
-          : undefined);
+      (provider === 'openai'
+        ? this.config.ai.openaiApiKey
+        : provider === 'openrouter'
+          ? this.config.ai.openrouterApiKey
+          : provider === 'anthropic'
+            ? this.config.ai.anthropicApiKey
+            : undefined);
     if (provider !== 'fake' && !apiKey) {
       throw new BadRequestException('API key is required to test');
     }
@@ -106,7 +127,10 @@ export class LlmRouterService {
       purpose: 'health-check',
       system: 'Reply with JSON only.',
       user: '{"ping":true}',
-      schema: z.object({ ok: z.boolean().optional(), ping: z.boolean().optional() }),
+      schema: z.object({
+        ok: z.boolean().optional(),
+        ping: z.boolean().optional(),
+      }),
     });
 
     return { ok: true, provider, model };

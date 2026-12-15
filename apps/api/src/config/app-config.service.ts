@@ -69,6 +69,8 @@ export class AppConfigService {
     return {
       llmProvider: this.env.LLM_PROVIDER,
       anthropicApiKey: this.env.ANTHROPIC_API_KEY ?? '',
+      openaiApiKey: this.env.OPENAI_API_KEY ?? '',
+      openaiDefaultModel: this.env.OPENAI_DEFAULT_MODEL,
       openrouterApiKey: this.env.OPENROUTER_API_KEY ?? '',
       openrouterDefaultModel: this.env.OPENROUTER_DEFAULT_MODEL,
       anthropicDefaultModel: this.env.ANTHROPIC_DEFAULT_MODEL,

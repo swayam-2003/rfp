@@ -36,6 +36,8 @@ import { StudioSettingsService } from './settings/studio-settings.service';
 import { WorkspaceSettingsController } from './settings/workspace-settings.controller';
 import { TeamDirectoryService } from './users/team-directory.service';
 import { WorkspaceDirectoryController } from './users/workspace-directory.controller';
+import { KnowledgeHubWorkspaceController } from './knowledge/knowledge-hub-workspace.controller';
+import { KnowledgeHubWorkspaceService } from './knowledge/knowledge-hub-workspace.service';
 import { StudioMemberService } from '../studio-iam/studio-member.service';
 
 @Module({
@@ -55,6 +57,7 @@ import { StudioMemberService } from '../studio-iam/studio-member.service';
     ComplianceExportController,
     WorkspaceSettingsController,
     AuditTrailController,
+    KnowledgeHubWorkspaceController,
   ],
   providers: [
     DocumentStoreService,
@@ -76,6 +79,7 @@ import { StudioMemberService } from '../studio-iam/studio-member.service';
     SmeAssignmentService,
     ComplianceExportService,
     StudioMemberService,
+    KnowledgeHubWorkspaceService,
     {
       provide: DocumentRecordRepository,
       useClass: PrismaDocumentRecordRepository,

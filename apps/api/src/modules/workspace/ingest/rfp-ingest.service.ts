@@ -9,6 +9,7 @@ import {
   expandOversizedRequirements,
   looksLumpedRequirements,
 } from './requirement-split.util';
+import type { RfpCardFields } from './workbook-card.extract';
 import {
   heuristicRequirementsFromText,
   parseExcelBuffer,
@@ -55,7 +56,19 @@ export class RfpIngestService {
       })),
     );
 
-    if (user && excelReqs.length) {
+    let card = this.cardFieldsToRecord(workbook.card);
+    if (user) {
+      card = await this.enrichCardFromWorkbook(user, workbook.cardContext, card);
+    }
+
+    let libraryPairs: Array<{
+      q: string;
+      a: string;
+      tags: string[];
+      section: string;
+    }> = [];
+
+    if (user && excelReqs.length < 8) {
       const asText = excelReqs
         .slice(0, 250)
         .map((r, i) => `${i + 1}. [${r.ref || ''}] ${r.section || ''} :: ${r.text}`)
@@ -65,28 +78,58 @@ export class RfpIngestService {
           await this.aiCompletion.extractUploadedDocumentClassic(
             user,
             name,
-            asText,
+            `${workbook.cardContext}\n\n---\nRequirements sample:\n${asText}`,
           );
         const aiReqs = dedupeRequirements(
           expandOversizedRequirements(extracted.requirements),
         );
+        card = this.mergeCardRecords(
+          card,
+          extracted.card as Record<string, string>,
+        );
+        libraryPairs = extracted.libraryPairs;
         if (
-          aiReqs.length >= Math.max(5, Math.floor(excelReqs.length * 0.35)) &&
+          aiReqs.length >= Math.max(5, excelReqs.length) &&
           !looksLumpedRequirements(aiReqs)
         ) {
-          return this.excelParseResult(
-            name,
-            extracted.card,
-            extracted.libraryPairs,
-            aiReqs,
-          );
+          return this.excelParseResult(name, card, libraryPairs, aiReqs);
         }
       } catch {
         // use structured excel rows
       }
     }
 
-    return this.excelParseResult(name, {}, [], excelReqs);
+    return this.excelParseResult(name, card, libraryPairs, excelReqs);
+  }
+
+  private cardFieldsToRecord(card: RfpCardFields): Record<string, string> {
+    return { ...card };
+  }
+
+  private mergeCardRecords(
+    base: Record<string, string>,
+    overlay: Record<string, string>,
+  ): Record<string, string> {
+    const out = { ...base };
+    for (const [key, value] of Object.entries(overlay)) {
+      const v = String(value ?? '').trim();
+      if (v && !String(out[key] ?? '').trim()) out[key] = v;
+    }
+    return out;
+  }
+
+  private async enrichCardFromWorkbook(
+    user: AuthUser,
+    cardContext: string,
+    base: Record<string, string>,
+  ): Promise<Record<string, string>> {
+    if (cardContext.length < 40) return base;
+    try {
+      const aiCard = await this.aiCompletion.extractCardFromText(user, cardContext);
+      return this.mergeCardRecords(base, aiCard as Record<string, string>);
+    } catch {
+      return base;
+    }
   }
 
   private excelParseResult(

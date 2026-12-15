@@ -4,12 +4,17 @@ import {
   extractLeadingRef,
   splitNumberedRequirementText,
 } from './requirement-split.util';
+import {
+  buildWorkbookCardContext,
+  extractCardFromWorkbook,
+} from './workbook-card.extract';
 
 export type SheetColumnMap = {
-  header: number;
+  headerRow: number;
   text: number;
   ref: number;
   section: number;
+  mandatoryCol: number;
   compliance: number;
   response: number;
 };
@@ -30,18 +35,57 @@ export type ParsedWorkbook = {
   sheets: { name: string; rowCount: number }[];
   activeSheetIndex: number;
   map: SheetColumnMap;
+  card: ReturnType<typeof extractCardFromWorkbook>;
+  cardContext: string;
   previewRows: string[];
   requirements: ParsedRequirementRow[];
 };
 
-function guessMap(headerRow: ExcelJS.Row): SheetColumnMap {
-  const cells = headerRow.values as ExcelJS.CellValue[];
-  const headers = cells.map((c, i) =>
-    String(c ?? `Column ${i}`).toLowerCase(),
-  );
+function cellText(value: ExcelJS.CellValue): string {
+  if (value == null) return '';
+  if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === 'object') {
+    if ('text' in value && value.text) return String(value.text).trim();
+    if ('result' in value && value.result != null) return String(value.result).trim();
+    if ('richText' in value && Array.isArray(value.richText)) {
+      return value.richText.map((p) => p.text).join('').trim();
+    }
+  }
+  return '';
+}
+
+function rowHeaderTexts(row: ExcelJS.Row): string[] {
+  const headers: string[] = [];
+  row.eachCell({ includeEmpty: true }, (cell, col) => {
+    headers[col] = cellText(cell.value).toLowerCase();
+  });
+  return headers;
+}
+
+function findHeaderRow(sheet: ExcelJS.Worksheet): number {
+  for (let r = 1; r <= Math.min(25, sheet.rowCount); r++) {
+    const headers = rowHeaderTexts(sheet.getRow(r));
+    const hasReq = headers.some((h) => h?.includes('requirement'));
+    const hasExtra = headers.some(
+      (h) =>
+        h?.includes('mandatory') ||
+        h?.includes('optional') ||
+        h?.includes('availability') ||
+        h?.includes('response') ||
+        h?.includes('compliance'),
+    );
+    if (hasReq && hasExtra) return r;
+  }
+  return 1;
+}
+
+function guessMap(sheet: ExcelJS.Worksheet): SheetColumnMap {
+  const headerRow = findHeaderRow(sheet);
+  const headers = rowHeaderTexts(sheet.getRow(headerRow));
   const find = (needles: string[]) =>
     headers.findIndex(
-      (h) => typeof h === 'string' && needles.some((n) => h.includes(n)),
+      (h) => typeof h === 'string' && h && needles.some((n) => h.includes(n)),
     );
   const text = find([
     'requirement',
@@ -53,25 +97,58 @@ function guessMap(headerRow: ExcelJS.Row): SheetColumnMap {
     'feature',
     'statement',
   ]);
-  const ref = find(['ref', 's.no', 'sr', 'clause', 'item']);
-  const section = find(['section', 'module', 'category', 'area']);
+  const ref = find(['ref', 's.no', 'sr.no', 'sr', 'clause', 'item no', 'item #']);
+  const section = find(['section', 'module', 'category', 'area', 'domain']);
+  const mandatoryCol = find(['mandatory', 'optional', 'must', 'priority']);
   const compliance = find(['compliance', 'complies', 'status']);
   const response = find([
     'response',
     'answer',
+    'availability',
     'vendor response',
     'our response',
     'remarks',
     'comment',
+    'supplier',
   ]);
+
+  let textCol = text >= 0 ? text : 2;
+  let sectionCol = section >= 0 ? section : 1;
+  if (textCol === sectionCol) {
+    textCol = Math.max(textCol, sectionCol + 1);
+  }
+
   return {
-    header: Math.max(0, headerRow.number - 1),
-    text: text >= 0 ? text : 0,
+    headerRow,
+    text: textCol,
     ref: ref >= 0 ? ref : -1,
-    section: section >= 0 ? section : -1,
+    section: sectionCol,
+    mandatoryCol: mandatoryCol >= 0 ? mandatoryCol : -1,
     compliance: compliance >= 0 ? compliance : -1,
     response: response >= 0 ? response : -1,
   };
+}
+
+function isLegendSheet(name: string): boolean {
+  return /do not touch|legend|dropdown|readme|instruction/i.test(name);
+}
+
+function isHeaderJunk(text: string): boolean {
+  const t = text.toLowerCase().trim();
+  return (
+    t === 'requirement' ||
+    t === 'mandatory / optional' ||
+    t === 'mandatory' ||
+    t === 'availability' ||
+    t.startsWith('tool selection – requirements')
+  );
+}
+
+function mandatoryFromCell(value: string, text: string): boolean {
+  const v = value.toLowerCase();
+  if (v.includes('mandatory')) return true;
+  if (v.includes('optional')) return false;
+  return /\b(shall|must|mandatory)\b/i.test(text);
 }
 
 function sheetRequirements(
@@ -80,54 +157,89 @@ function sheetRequirements(
 ): ParsedRequirementRow[] {
   const reqs: ParsedRequirementRow[] = [];
   let lastSection = '';
+
   sheet.eachRow((row, rowNumber) => {
-    if (rowNumber <= map.header + 1) return;
-    const values = row.values as ExcelJS.CellValue[];
-    const text = String(values[map.text] ?? '').trim();
-    const section =
-      map.section >= 0 ? String(values[map.section] ?? '').trim() : '';
-    if (section) lastSection = section;
-    if (text.length < 4) return;
-    const filled = values.filter((c) => String(c ?? '').trim()).length;
-    if (filled === 1 && text.length < 80 && map.ref >= 0) {
-      lastSection = text;
-      return;
-    }
-    const answer =
-      map.response >= 0 ? String(values[map.response] ?? '').trim() : '';
-    const compliance =
-      map.compliance >= 0 ? String(values[map.compliance] ?? '').trim() : '';
-    const baseRef = map.ref >= 0 ? String(values[map.ref] ?? '').trim() : '';
-    const parts = splitNumberedRequirementText(text);
-    if (parts.length > 1) {
-      parts.forEach((part, idx) => {
-        reqs.push({
-          ref:
-            extractLeadingRef(part) ||
-            (baseRef ? `${baseRef}.${idx + 1}` : String(rowNumber)),
-          section: section || lastSection,
-          text: part,
-          mandatory: /\b(shall|must|mandatory)\b/i.test(part),
-          row: rowNumber,
-          sheet: sheet.name,
-          answer: idx === 0 ? answer : '',
-          compliance: idx === 0 ? compliance : '',
-        });
-      });
-      return;
-    }
-    reqs.push({
-      ref: baseRef,
-      section: section || lastSection,
-      text,
-      mandatory: /\b(shall|must|mandatory)\b/i.test(text),
-      row: rowNumber,
-      sheet: sheet.name,
-      answer,
-      compliance,
+    if (rowNumber <= map.headerRow) return;
+
+    const values: string[] = [];
+    row.eachCell({ includeEmpty: true }, (cell, col) => {
+      values[col] = cellText(cell.value);
     });
+
+    const sectionCell = map.section >= 0 ? (values[map.section] ?? '').trim() : '';
+    const text = (values[map.text] ?? '').trim();
+    const mandatoryCell =
+      map.mandatoryCol >= 0 ? (values[map.mandatoryCol] ?? '').trim() : '';
+
+    if (sectionCell) lastSection = sectionCell;
+
+    if (!text || text.length < 4 || isHeaderJunk(text)) {
+      if (sectionCell && (!text || text === sectionCell)) {
+        lastSection = sectionCell;
+      }
+      return;
+    }
+
+    if (sectionCell && text === sectionCell && text.length < 80) {
+      lastSection = sectionCell;
+      return;
+    }
+
+    const answer =
+      map.response >= 0 ? (values[map.response] ?? '').trim() : '';
+    const compliance =
+      map.compliance >= 0 ? (values[map.compliance] ?? '').trim() : '';
+    const baseRef = map.ref >= 0 ? (values[map.ref] ?? '').trim() : '';
+
+    const parts = splitNumberedRequirementText(text);
+    const mandatory = mandatoryFromCell(mandatoryCell, text);
+
+    const push = (part: string, idx: number, ans: string, comp: string) => {
+      reqs.push({
+        ref:
+          extractLeadingRef(part) ||
+          baseRef ||
+          (idx > 0 ? `${rowNumber}.${idx}` : String(rowNumber)),
+        section: lastSection,
+        text: part,
+        mandatory,
+        row: rowNumber,
+        sheet: sheet.name,
+        answer: ans,
+        compliance: comp,
+      });
+    };
+
+    if (parts.length > 1) {
+      parts.forEach((part, idx) =>
+        push(part, idx, idx === 0 ? answer : '', idx === 0 ? compliance : ''),
+      );
+      return;
+    }
+
+    push(text, 0, answer, compliance);
   });
+
   return expandOversizedRequirements(reqs);
+}
+
+function scoreRequirementsSheet(sheet: ExcelJS.Worksheet): number {
+  const map = guessMap(sheet);
+  return sheetRequirements(sheet, map).length;
+}
+
+function pickPrimarySheet(workbook: ExcelJS.Workbook): ExcelJS.Worksheet {
+  let best = workbook.worksheets[0];
+  let bestScore = 0;
+  for (const sheet of workbook.worksheets) {
+    if (isLegendSheet(sheet.name) || sheet.rowCount < 3) continue;
+    const score = scoreRequirementsSheet(sheet);
+    if (score > bestScore) {
+      bestScore = score;
+      best = sheet;
+    }
+  }
+  return best;
 }
 
 export async function parseExcelBuffer(
@@ -136,22 +248,33 @@ export async function parseExcelBuffer(
 ): Promise<ParsedWorkbook> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
-  const sheets = workbook.worksheets.filter((s) => s.rowCount > 2);
-  const active = sheets[0];
-  if (!active) {
-    throw new Error('No usable sheets found in workbook.');
+  const card = extractCardFromWorkbook(workbook, fileName);
+
+  const sheets = workbook.worksheets.filter((s) => s.rowCount > 2 && !isLegendSheet(s.name));
+  const active = pickPrimarySheet(workbook);
+  const map = guessMap(active);
+
+  const requirements: ParsedRequirementRow[] = [];
+  for (const sheet of sheets) {
+    const m = sheet === active ? map : guessMap(sheet);
+    requirements.push(...sheetRequirements(sheet, m));
   }
-  const headerRow = active.getRow(1);
-  const map = guessMap(headerRow);
-  const requirements = sheetRequirements(active, map);
-  const previewRows = requirements.slice(0, 4).map((r) => r.text);
+
+  const deduped = expandOversizedRequirements(requirements);
+  const previewRows = deduped.slice(0, 4).map((r) => r.text);
+
   return {
     fileName,
-    sheets: sheets.map((s) => ({ name: s.name, rowCount: s.rowCount })),
-    activeSheetIndex: 0,
+    sheets: workbook.worksheets.map((s) => ({
+      name: s.name,
+      rowCount: s.rowCount,
+    })),
+    activeSheetIndex: workbook.worksheets.indexOf(active),
     map,
+    card,
+    cardContext: buildWorkbookCardContext(workbook, fileName),
     previewRows,
-    requirements,
+    requirements: deduped,
   };
 }
 

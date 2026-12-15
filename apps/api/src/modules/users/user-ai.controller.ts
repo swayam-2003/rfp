@@ -8,7 +8,7 @@ import { UserAiService } from './user-ai.service';
 import type { AiProviderId } from './user-ai.types';
 
 class PatchUserAiDto {
-  @IsEnum(['fake', 'anthropic', 'gemini', 'openrouter'])
+  @IsEnum(['fake', 'openai', 'anthropic', 'gemini', 'openrouter'])
   provider: AiProviderId;
 
   @IsOptional()
@@ -26,7 +26,7 @@ class PatchUserAiDto {
 }
 
 class TestUserAiDto {
-  @IsEnum(['fake', 'anthropic', 'gemini', 'openrouter'])
+  @IsEnum(['fake', 'openai', 'anthropic', 'gemini', 'openrouter'])
   provider: AiProviderId;
 
   @IsOptional()

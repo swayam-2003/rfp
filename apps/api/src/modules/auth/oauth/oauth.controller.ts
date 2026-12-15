@@ -67,12 +67,7 @@ export class OAuthController {
 
 function parseProvider(raw: string): OAuthProviderType {
   const key = raw.toLowerCase().replace(/-/g, '_');
-  const map: Record<string, OAuthProviderType> = {
-    google: OAuthProviderType.GOOGLE,
-    azure_ad: OAuthProviderType.AZURE_AD,
-    okta: OAuthProviderType.OKTA,
-  };
-  const provider = map[key];
-  if (!provider) throw new BadRequestException('Unknown OAuth provider');
-  return provider;
+  // Studio supports Google SSO only (no Microsoft / Azure / Okta in this product).
+  if (key === 'google') return OAuthProviderType.GOOGLE;
+  throw new BadRequestException('Unknown OAuth provider');
 }

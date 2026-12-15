@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { slugify } from '../src/common/utils/slugify';
+import { seedStudioPeople } from '../src/modules/studio-iam/studio-people.seed';
 import { seedWorkspaceFromLibrary } from './seed-workspace-from-library';
 
 const prisma = new PrismaClient();
@@ -78,10 +79,21 @@ async function main() {
 
   await seedWorkspaceFromLibrary(prisma, org.id, admin.id);
 
+  const studioPeople = await seedStudioPeople(
+    prisma,
+    org.id,
+    adminPassword,
+    admin.id,
+  );
+
   console.log('Seed complete:', {
     organizationId: org.id,
     adminEmail,
     adminId: admin.id,
+    studioPeople: studioPeople.map((p) => ({
+      email: p.email,
+      role: p.studioRole,
+    })),
   });
 }
 

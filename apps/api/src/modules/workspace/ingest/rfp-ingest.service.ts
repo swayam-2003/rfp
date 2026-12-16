@@ -402,4 +402,44 @@ export class RfpIngestService {
       libraryPairs: dto.libraryPairs,
     });
   }
+
+  async createRfpFromUploadWithProgress(
+    user: AuthUser,
+    dto: CreateRfpFromUploadDto,
+    onProgress: (done: number, total: number) => void,
+  ) {
+    const verticalNames = await this.aiCompletion.listVerticalNames(
+      user.organizationId,
+    );
+    const card = normalizeRfpCardRecord(
+      {
+        buyer: dto.buyer ?? '',
+        title: dto.title ?? '',
+        tenderNo: dto.tenderNo ?? '',
+        dueDate: dto.dueDate ?? '',
+        summary: dto.summary ?? '',
+        segment: dto.segment ?? '',
+        vertical: String(dto.card?.vertical ?? dto.vertical ?? ''),
+        value: dto.value ?? '',
+        emd: dto.emd ?? '',
+        issueDate: dto.issueDate ?? '',
+        preBidDate: dto.preBidDate ?? '',
+        mode: dto.mode ?? '',
+        contact: dto.contact ?? '',
+        validity: dto.validity ?? '',
+        ...Object.fromEntries(
+          Object.entries(dto.card ?? {}).map(([k, v]) => [k, String(v ?? '')]),
+        ),
+      },
+      verticalNames,
+    );
+    return this.workspace.createRfpFromRequirements(user, {
+      card,
+      deal: dto.deal,
+      sourceFile: dto.sourceFile,
+      requirements: dto.requirements,
+      libraryPairs: dto.libraryPairs,
+      onWriteProgress: onProgress,
+    });
+  }
 }

@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '@/lib/api-config'
 import { apiRequest } from '@/lib/api-client'
 import { apiUpload } from '@/lib/api-upload'
+import { postWorkspaceSse } from '@/lib/api-sse-post'
 
 export type IngestParseResult = {
   kind: 'excel' | 'text'
@@ -53,6 +54,48 @@ export async function createRfpFromIngest(
     body,
     token,
   })
+}
+
+export async function createRfpFromIngestStream(
+  body: Record<string, unknown>,
+  token: string | null,
+  onProgress?: (done: number, total: number) => void,
+) {
+  return postWorkspaceSse<{ id: string }>(
+    '/workspace/ingest/create-stream',
+    body,
+    token,
+    (data) => {
+      if (data.phase === 'creating' && typeof data.done === 'number') {
+        onProgress?.(data.done, Number(data.total ?? 0))
+      }
+    },
+  )
+}
+
+export async function autoAfterGoStream(
+  rfpId: string,
+  token: string | null,
+  onProgress?: (p: {
+    done: number
+    total: number
+    drafted: number
+  }) => void,
+) {
+  return postWorkspaceSse<{ drafted: number; total: number }>(
+    `/workspace/ai/rfps/${rfpId}/auto-after-go/stream`,
+    {},
+    token,
+    (data) => {
+      if (data.phase === 'drafting' && typeof data.done === 'number') {
+        onProgress?.({
+          done: data.done,
+          total: Number(data.total ?? 0),
+          drafted: Number(data.drafted ?? 0),
+        })
+      }
+    },
+  )
 }
 
 export async function createSampleRfp(token: string | null) {

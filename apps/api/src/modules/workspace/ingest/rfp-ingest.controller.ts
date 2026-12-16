@@ -2,17 +2,20 @@ import {
   Body,
   Controller,
   Post,
+  Res,
   UploadedFile,
   UseInterceptors,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { multerMemoryOptions } from '../../../infra/upload/multer-memory';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/types/auth-user';
 import { CreateRfpFromUploadDto } from './dto/create-rfp-from-upload.dto';
+import { initSse } from '../core/sse.util';
 import { RfpIngestService } from './rfp-ingest.service';
 
 @ApiTags('workspace-ingest')
@@ -43,6 +46,37 @@ export class RfpIngestController {
     @Body() body: CreateRfpFromUploadDto,
   ) {
     return this.ingest.createRfpFromUpload(user, body);
+  }
+
+  @Post('create-stream')
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: false,
+      forbidNonWhitelisted: false,
+      transform: true,
+    }),
+  )
+  async createFromUploadStream(
+    @CurrentUser() user: AuthUser,
+    @Body() body: CreateRfpFromUploadDto,
+    @Res() res: Response,
+  ) {
+    const send = initSse(res);
+    try {
+      const created = await this.ingest.createRfpFromUploadWithProgress(
+        user,
+        body,
+        (done, total) => {
+          send('progress', { phase: 'creating', done, total });
+        },
+      );
+      send('done', { id: created.id });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Create failed';
+      send('error', { message });
+    }
+    res.end();
   }
 
   @Post('sample')

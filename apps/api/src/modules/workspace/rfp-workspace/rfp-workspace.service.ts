@@ -20,10 +20,12 @@ async function runInBatches<T>(
   items: T[],
   batchSize: number,
   run: (item: T, index: number) => Promise<void>,
+  onBatchDone?: (doneCount: number) => void,
 ): Promise<void> {
   for (let i = 0; i < items.length; i += batchSize) {
     const slice = items.slice(i, i + batchSize);
     await Promise.all(slice.map((item, j) => run(item, i + j)));
+    onBatchDone?.(Math.min(i + slice.length, items.length));
   }
 }
 
@@ -49,6 +51,7 @@ export type CreateRfpPayload = {
     tags?: string[];
     section?: string;
   }>;
+  onWriteProgress?: (done: number, total: number) => void;
 };
 
 @Injectable()
@@ -160,7 +163,11 @@ export class RfpWorkspaceService {
       checklist: [],
     };
     await this.store.writeDocument(user, 'set', WorkspaceCollections.rfps, rfpId, header);
-    await runInBatches(input.requirements, WRITE_BATCH_SIZE, async (row, index) => {
+    const totalReqs = input.requirements.length;
+    await runInBatches(
+      input.requirements,
+      WRITE_BATCH_SIZE,
+      async (row, index) => {
       const answer = String(row.answer ?? '').trim();
       const compliance = String(row.compliance ?? '').trim();
       const reqText = String(row.text);
@@ -187,7 +194,9 @@ export class RfpWorkspaceService {
           status,
         },
       );
-    });
+      },
+      (done) => input.onWriteProgress?.(done, totalReqs),
+    );
 
     await this.progress.refreshRfpProgress(user, rfpId);
     return { id: rfpId, ...header };

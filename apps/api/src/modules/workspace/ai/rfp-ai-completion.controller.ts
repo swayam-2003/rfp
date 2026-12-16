@@ -7,6 +7,8 @@ import { StudioPermissionService } from '../access/studio-permission.service';
 import { WorkspaceAccessService } from '../access/workspace-access.service';
 import { RfpWorkspaceService } from '../rfp-workspace/rfp-workspace.service';
 import { AiCompletionRequestDto } from './dto/ai-completion-request.dto';
+import { runAutoAfterGo } from './auto-after-go.runner';
+import { initSse } from '../core/sse.util';
 import { RfpAiCompletionService } from './rfp-ai-completion.service';
 
 @ApiTags('workspace-ai')
@@ -171,40 +173,37 @@ export class RfpAiCompletionController {
     @Param('rfpId') rfpId: string,
   ) {
     await this.permissions.assertCan(user, 'answer.draft');
-    const rfp = await this.workspace.getRfpById(user, rfpId);
-    const requirements = await this.workspace.listRequirements(user, rfpId);
-    const buyer =
-      typeof rfp['buyer'] === 'string' ? (rfp['buyer'] as string) : undefined;
-    let drafted = 0;
-    for (const row of requirements) {
-      const answer = String(row.data.answer ?? '').trim();
-      if (answer) continue;
-      const text = String(row.data.text ?? '').trim();
-      if (!text) continue;
-      const result = await this.completion.draftRequirementAnswer(
+    return runAutoAfterGo(
+      this.workspace,
+      this.completion,
+      user,
+      rfpId,
+    );
+  }
+
+  @Post('rfps/:rfpId/auto-after-go/stream')
+  async autoAfterGoStream(
+    @CurrentUser() user: AuthUser,
+    @Param('rfpId') rfpId: string,
+    @Res() res: Response,
+  ) {
+    await this.permissions.assertCan(user, 'answer.draft');
+    const send = initSse(res);
+    try {
+      const result = await runAutoAfterGo(
+        this.workspace,
+        this.completion,
         user,
-        text,
-        buyer,
-        {
-          company: String(rfp['company'] ?? ''),
-          product: String(rfp['product'] ?? ''),
-          buyer: buyer ?? 'unknown',
-          segment: String(rfp['segment'] ?? 'enterprise'),
-          rfpTitle: String(rfp['title'] ?? ''),
-          approachEmphasis: String(rfp['approachEmphasis'] ?? ''),
-        },
+        rfpId,
+        (p) => send('progress', p),
       );
-      await this.workspace.patchRequirement(user, rfpId, row.id, {
-        answer: result.answer,
-        compliance: result.compliance,
-        confidence: result.confidence,
-        status: result.status,
-        source: result.source,
-        sourcesUsed: result.sourcesUsed,
-      });
-      if (result.answer.trim()) drafted += 1;
+      send('done', result);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Auto-draft failed';
+      send('error', { message });
     }
-    return { drafted, total: requirements.length };
+    res.end();
   }
 
   @Post('rfps/:rfpId/emails')

@@ -7,20 +7,23 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
 import {
   assessRfp,
-  autoAfterGo,
-  createRfpFromIngest,
+  autoAfterGoStream,
+  createRfpFromIngestStream,
   createSampleRfp,
   patchRfpHeader,
   type IngestParseResult,
 } from '@/features/rfp-workspace/api/rfp-workspace-api'
+import { IngestCreateProgressBar } from '@/features/rfp-workspace/components/IngestCreateProgressBar'
+import type {
+  IngestCreateJob,
+  PostCreateMode,
+} from '@/features/rfp-workspace/lib/ingest-create-progress'
 import {
   INGEST_ACCEPT,
   uploadAndParseIngestFiles,
   type IngestUploadProgress,
 } from '@/lib/upload/ingest-chunk-upload'
 import { cn } from '@/lib/utils'
-
-type PostCreateMode = 'qualify' | 'assess' | 'draft'
 
 const idleProgress: IngestUploadProgress = {
   phase: 'idle',
@@ -36,6 +39,8 @@ export function RfpIngestPanel() {
   const abortRef = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [createJob, setCreateJob] = useState<IngestCreateJob | null>(null)
+  const [createMode, setCreateMode] = useState<PostCreateMode>('qualify')
   const [progress, setProgress] = useState<IngestUploadProgress>(idleProgress)
   const [preview, setPreview] = useState<IngestParseResult | null>(null)
   const [title, setTitle] = useState('')
@@ -88,34 +93,54 @@ export function RfpIngestPanel() {
     [getAccessToken],
   )
 
+  function buildCreatePayload() {
+    const card = preview!.card ?? {}
+    return {
+      title: title || (card.title as string),
+      buyer: card.buyer as string | undefined,
+      tenderNo: card.tenderNo as string | undefined,
+      dueDate: card.dueDate as string | undefined,
+      summary: card.summary as string | undefined,
+      segment: (card.segment as string | undefined) || (card.vertical as string | undefined),
+      vertical: card.vertical as string | undefined,
+      value: card.value as string | undefined,
+      emd: card.emd as string | undefined,
+      issueDate: card.issueDate as string | undefined,
+      preBidDate: card.preBidDate as string | undefined,
+      mode: card.mode as string | undefined,
+      contact: card.contact as string | undefined,
+      validity: card.validity as string | undefined,
+      card: card as Record<string, unknown>,
+      requirements: preview!.requirements,
+      libraryPairs: preview!.libraryPairs ?? [],
+      sourceFile: preview!.fileName,
+    }
+  }
+
   async function confirmCreate(mode: PostCreateMode) {
     if (!preview) return
     setBusy(true)
+    setCreateMode(mode)
+    const reqTotal = preview.requirements.length
+    setCreateJob({
+      phase: 'creating',
+      done: 0,
+      total: reqTotal,
+      label: `Saving ${reqTotal} requirements…`,
+    })
+    setStatus('')
     try {
-      const card = preview.card ?? {}
-      setStatus('Creating RFP…')
-      const created = await createRfpFromIngest(
-        {
-          title: title || (card.title as string),
-          buyer: card.buyer as string | undefined,
-          tenderNo: card.tenderNo as string | undefined,
-          dueDate: card.dueDate as string | undefined,
-          summary: card.summary as string | undefined,
-          segment: (card.segment as string | undefined) || (card.vertical as string | undefined),
-          vertical: card.vertical as string | undefined,
-          value: card.value as string | undefined,
-          emd: card.emd as string | undefined,
-          issueDate: card.issueDate as string | undefined,
-          preBidDate: card.preBidDate as string | undefined,
-          mode: card.mode as string | undefined,
-          contact: card.contact as string | undefined,
-          validity: card.validity as string | undefined,
-          card: card as Record<string, unknown>,
-          requirements: preview.requirements,
-          libraryPairs: preview.libraryPairs ?? [],
-          sourceFile: preview.fileName,
-        },
+      const created = await createRfpFromIngestStream(
+        buildCreatePayload(),
         getAccessToken(),
+        (done, total) => {
+          setCreateJob({
+            phase: 'creating',
+            done,
+            total,
+            label: `Saving requirements ${done}/${total}…`,
+          })
+        },
       )
 
       await patchRfpHeader(
@@ -125,7 +150,12 @@ export function RfpIngestPanel() {
       )
 
       if (mode === 'assess' || mode === 'draft') {
-        setStatus('Scoring Go / No-Go…')
+        setCreateJob({
+          phase: 'assessing',
+          done: 0,
+          total: 1,
+          label: 'Running Go / No-Go assessment…',
+        })
         try {
           await assessRfp(created.id, getAccessToken())
         } catch {
@@ -134,7 +164,13 @@ export function RfpIngestPanel() {
       }
 
       if (mode === 'draft') {
-        setStatus('Drafting answers…')
+        setCreateJob({
+          phase: 'drafting',
+          done: 0,
+          total: reqTotal,
+          drafted: 0,
+          label: 'AI drafting answers…',
+        })
         try {
           await patchRfpHeader(
             created.id,
@@ -146,7 +182,19 @@ export function RfpIngestPanel() {
             },
             getAccessToken(),
           )
-          const drafted = await autoAfterGo(created.id, getAccessToken())
+          const drafted = await autoAfterGoStream(
+            created.id,
+            getAccessToken(),
+            (p) => {
+              setCreateJob({
+                phase: 'drafting',
+                done: p.done,
+                total: p.total,
+                drafted: p.drafted,
+                label: '',
+              })
+            },
+          )
           toast.success(
             `Created and drafted ${drafted.drafted}/${drafted.total} answers with AI`,
           )
@@ -172,6 +220,7 @@ export function RfpIngestPanel() {
     } finally {
       setBusy(false)
       setStatus('')
+      setCreateJob(null)
     }
   }
 
@@ -327,6 +376,9 @@ export function RfpIngestPanel() {
                 Clear
               </Button>
             </div>
+            {createJob && busy ? (
+              <IngestCreateProgressBar mode={createMode} job={createJob} />
+            ) : null}
           </div>
         ) : null}
       </CardContent>

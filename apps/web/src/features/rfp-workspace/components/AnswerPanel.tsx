@@ -48,10 +48,16 @@ const COMPLIANCE_OPTIONS = [
 type AnswerPanelProps = {
   rfpId: string
   requirements: WorkspaceRequirement[]
+  focusRequirementId?: string
   onUpdated: () => void
 }
 
-export function AnswerPanel({ rfpId, requirements, onUpdated }: AnswerPanelProps) {
+export function AnswerPanel({
+  rfpId,
+  requirements,
+  focusRequirementId,
+  onUpdated,
+}: AnswerPanelProps) {
   const { setSelectedRequirementId } = useAssistant()
   const sorted = [...requirements].sort((a, b) => (a.n ?? 0) - (b.n ?? 0))
   const [selectedId, setSelectedId] = useState(sorted[0]?.id ?? '')
@@ -62,6 +68,13 @@ export function AnswerPanel({ rfpId, requirements, onUpdated }: AnswerPanelProps
     setSelectedRequirementId(selected?.id)
     return () => setSelectedRequirementId(undefined)
   }, [selected?.id, setSelectedRequirementId])
+
+  useEffect(() => {
+    if (!focusRequirementId) return
+    if (sorted.some((r) => r.id === focusRequirementId)) {
+      setSelectedId(focusRequirementId)
+    }
+  }, [focusRequirementId, sorted])
 
   const approved = sorted.filter((r) => r.status === 'approved').length
 

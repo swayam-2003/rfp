@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,10 +37,12 @@ const STEPS: { id: RfpWorkspaceStep; label: string }[] = [
 export function RfpWorkspacePage() {
   const { getAccessToken } = useAuth()
   const [savingPipeline, setSavingPipeline] = useState(false)
+  const [searchParams] = useSearchParams()
   const { id, step = 'qualify' } = useParams<{
     id: string
     step?: RfpWorkspaceStep
   }>()
+  const focusRequirementId = searchParams.get('req') ?? undefined
   const { data: rfps = [], refetch: refetchRfps } =
     useLiveDocumentCollection<WorkspaceRfp>('rfps')
   const rfp = rfps.find((row) => row.id === id)
@@ -175,6 +177,7 @@ export function RfpWorkspacePage() {
             <AnswerPanel
               rfpId={id}
               requirements={requirements}
+              focusRequirementId={focusRequirementId}
               onUpdated={refreshAll}
             />
           </WorkspaceSection>

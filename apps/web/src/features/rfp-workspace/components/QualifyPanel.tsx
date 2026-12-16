@@ -320,12 +320,7 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           className="rounded-lg border border-border bg-card p-4"
           data-tour="rfp-card"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold">RFP card</h3>
-            <span className="text-xs text-muted-foreground">
-              Extracted automatically · edit anything, it saves itself
-            </span>
-          </div>
+          <h3 className="text-base font-semibold">RFP card</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {CARD_FIELDS.map((f) => (
               <Field

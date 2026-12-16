@@ -83,6 +83,7 @@ export type WorkspaceRequirement = {
   source?: string
   sourcesUsed?: KnowledgeSourceUsed[]
   askId?: string
+  deviationSignedOff?: boolean
 }
 
 export type RfpWorkspaceStep =

@@ -202,25 +202,52 @@ export function KnowledgeUsedHint({
       </span>
       <div
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-[min(20rem,90vw)] rounded-lg border border-border bg-card p-3 text-left shadow-lg group-hover:block group-focus-within:block"
+        className="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-[min(22rem,90vw)] rounded-lg border border-border bg-card p-3 text-left shadow-lg group-hover:block group-focus-within:block"
       >
-        <p className="text-xs font-semibold text-foreground">Why this answer</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          Matched from your Knowledge hub (library + approved facts). Hover to verify
-          before approving.
-        </p>
-        <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-          {sources.map((s) => (
+        <p className="text-xs font-semibold text-foreground">Sources for this draft</p>
+        <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
+          {sources.map((s, index) => (
             <li key={`${s.kind}-${s.id}`} className="text-xs">
+              <span className="font-mono text-[10px] text-primary">#{index + 1}</span>{' '}
               <span className="font-medium text-foreground">{s.label}</span>
               <span className="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
                 {SOURCE_KIND_LABEL[s.kind]}
               </span>
+              {s.score != null && s.score > 0 ? (
+                <span className="ml-1 text-[10px] tabular-nums text-muted-foreground">
+                  match {s.score}
+                </span>
+              ) : null}
               <p className="mt-0.5 leading-snug text-muted-foreground">{s.snippet}</p>
             </li>
           ))}
         </ul>
       </div>
     </span>
+  )
+}
+
+export function KnowledgeUsedList({
+  sources,
+}: {
+  sources?: KnowledgeSourceUsed[]
+}) {
+  if (!sources?.length) return null
+  return (
+    <section className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
+      <p className="text-xs font-semibold text-foreground">
+        Knowledge hub ({sources.length} source{sources.length > 1 ? 's' : ''} used)
+      </p>
+      <ul className="mt-1.5 space-y-1.5">
+        {sources.map((s, index) => (
+          <li key={`${s.kind}-${s.id}`} className="text-xs leading-snug">
+            <span className="font-mono font-semibold text-primary">#{index + 1}</span>{' '}
+            <span className="text-muted-foreground">{SOURCE_KIND_LABEL[s.kind]} —</span>{' '}
+            <span className="font-medium text-foreground">{s.label}</span>
+            <p className="mt-0.5 line-clamp-2 text-muted-foreground">{s.snippet}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

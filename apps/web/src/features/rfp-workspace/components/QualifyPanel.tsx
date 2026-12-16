@@ -274,9 +274,6 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
               <label className="text-xs font-medium" htmlFor="rfp-vertical">
                 Vertical
               </label>
-              <p className="text-[11px] text-muted-foreground">
-                Set from AI when the RFP is uploaded — change if needed
-              </p>
               <select
                 id="rfp-vertical"
                 className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
@@ -295,6 +292,15 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
                   </option>
                 ))}
               </select>
+              {canManage ? (
+                <AddVerticalRow
+                  disabled={saving}
+                  onAdd={(name) => {
+                    setVertical(name)
+                    void persist({ vertical: name, segment: name || card.segment })
+                  }}
+                />
+              ) : null}
             </div>
             <Field
               label="Complexity"
@@ -574,6 +580,46 @@ export function QualifyPanel({ rfpId, rfp, onUpdated }: QualifyPanelProps) {
           </div>
         </section>
       </div>
+    </div>
+  )
+}
+
+function AddVerticalRow({
+  onAdd,
+  disabled,
+}: {
+  onAdd: (name: string) => void
+  disabled?: boolean
+}) {
+  const [name, setName] = useState('')
+  return (
+    <div className="mt-2 flex gap-2">
+      <Input
+        className="h-8 text-sm"
+        placeholder="Add vertical…"
+        value={name}
+        disabled={disabled}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || !name.trim()) return
+          e.preventDefault()
+          onAdd(name.trim())
+          setName('')
+        }}
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="shrink-0"
+        disabled={disabled || !name.trim()}
+        onClick={() => {
+          onAdd(name.trim())
+          setName('')
+        }}
+      >
+        Add
+      </Button>
     </div>
   )
 }

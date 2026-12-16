@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,8 @@ import { CircleHelp } from 'lucide-react'
 import { helpArticleForWorkspaceStep } from '@/content/help'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
+import { useStudioSession } from '@/context/studio-session-context'
+import { ensureVerticalInHub } from '@/lib/workspace/ensure-vertical'
 import { patchRfpHeader } from '@/features/rfp-workspace/api/rfp-workspace-api'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import {
@@ -36,6 +38,7 @@ const STEPS: { id: RfpWorkspaceStep; label: string }[] = [
 
 export function RfpWorkspacePage() {
   const { getAccessToken } = useAuth()
+  const { can } = useStudioSession()
   const [savingPipeline, setSavingPipeline] = useState(false)
   const [searchParams] = useSearchParams()
   const { id, step = 'qualify' } = useParams<{
@@ -49,6 +52,31 @@ export function RfpWorkspacePage() {
   const reqPath = id ? `rfps/${id}/reqs` : ''
   const { data: requirements = [], refetch: refetchReqs } =
     useLiveDocumentCollection<WorkspaceRequirement>(reqPath)
+  const { data: hubVerticals = [], refetch: refetchVerticals } =
+    useLiveDocumentCollection<{ id: string; name?: string }>('verticals')
+
+  const syncVerticalToHub = useCallback(async () => {
+    if (!can('settings.manage')) return
+    const name = String(rfp?.vertical ?? rfp?.segment ?? '').trim()
+    if (!name) return
+    const existing = hubVerticals
+      .map((row) => row.name ?? '')
+      .filter((n) => n.trim())
+    const added = await ensureVerticalInHub(name, existing, getAccessToken())
+    if (added) {
+      toast.success(`“${name}” added to Settings → Verticals`)
+      void refetchVerticals()
+    }
+  }, [can, getAccessToken, hubVerticals, rfp?.segment, rfp?.vertical, refetchVerticals])
+
+  const activeStep: RfpWorkspaceStep = STEPS.some((s) => s.id === step)
+    ? (step as RfpWorkspaceStep)
+    : 'qualify'
+
+  useEffect(() => {
+    if (!rfp || activeStep === 'qualify') return
+    void syncVerticalToHub()
+  }, [activeStep, rfp, syncVerticalToHub])
 
   if (!id) return <Navigate to="/" replace />
   if (!rfp) {
@@ -62,7 +90,6 @@ export function RfpWorkspacePage() {
     )
   }
 
-  const activeStep = STEPS.some((s) => s.id === step) ? step : 'qualify'
   const stepGuide = helpArticleForWorkspaceStep(activeStep)
   const refreshAll = () => {
     void refetchRfps()
@@ -84,6 +111,7 @@ export function RfpWorkspacePage() {
         return
       }
       await patchRfpHeader(id, { stage }, getAccessToken())
+      await syncVerticalToHub()
       refreshAll()
       toast.success(`Saved · sits in ${stage} on the pipeline`)
     } catch (error) {

@@ -24,10 +24,12 @@ import {
   suggestOwners,
   type TeamPerson,
 } from '@/lib/studio/settings-api'
+import { formatKnowledgeUsedToast } from '@/features/rfp-workspace/lib/format-knowledge-used'
 import { requirementPreviewLine } from '@/features/rfp-workspace/lib/format-requirement-text'
 import {
   AnswerExportPreview,
   KnowledgeUsedHint,
+  KnowledgeUsedList,
   QuestionCard,
   StatusBadge,
 } from '@/features/rfp-workspace/components/answer-workspace-ui'
@@ -261,7 +263,13 @@ function RequirementEditor({
       if (!drafted.answer?.trim()) {
         toast.info('No Knowledge hub match — left empty (Needs input)')
       } else {
-        toast.success('Answer drafted from Knowledge hub — review before approving')
+        const cite = formatKnowledgeUsedToast(drafted.sourcesUsed ?? [])
+        toast.success(
+          cite
+            ? `Answer drafted — ${cite}`
+            : 'Answer drafted — review before approving',
+          { duration: 8000 },
+        )
       }
       onSaved()
     } catch (error) {
@@ -334,6 +342,7 @@ function RequirementEditor({
           compliance={compliance}
         />
         <section className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm">
+          <KnowledgeUsedList sources={sourcesUsed} />
           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Edit answer
           </label>

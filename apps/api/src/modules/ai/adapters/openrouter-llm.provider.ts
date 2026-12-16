@@ -15,7 +15,7 @@ class OpenRouterSession extends LlmProvider {
   ): Promise<LlmJsonResult<z.infer<T>>> {
     const body = {
       model: this.model,
-      max_tokens: req.purpose === 'xpedioo-assistant' ? 400 : 1024,
+      max_tokens: req.purpose === 'xpedioo-assistant' ? 550 : 1024,
       temperature: 0.2,
       response_format: { type: 'json_object' as const },
       messages: [

@@ -16,7 +16,7 @@ class OpenAiSession extends LlmProvider {
     const body = {
       model: this.model,
       max_completion_tokens:
-        req.purpose === 'xpedioo-assistant' ? 400 : 2048,
+        req.purpose === 'xpedioo-assistant' ? 550 : 2048,
       temperature: 0.2,
       response_format: { type: 'json_object' as const },
       messages: [

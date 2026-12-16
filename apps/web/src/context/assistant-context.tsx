@@ -31,10 +31,16 @@ import { allGlossaryTerms } from '@/content/help/glossary'
 import type { HelpArticle } from '@/content/help'
 import {
   buildHelpGroundedUserPrompt,
-  formatHelpArticleAsPlainReply,
   helpArticleForScreenKey,
-  resolveHelpForOfflineReply,
+  helpArticleFromLocation,
+  resolveHelpArticleForExplain,
 } from '@/lib/xpedioo-help-context'
+import {
+  isExplainIntent,
+  summarizeHelpArticleForExplain,
+  tryReasoningReply,
+  wrapUserQuestionForAssistant,
+} from '@/lib/xpedioo-offline-reply'
 
 type AssistantContextValue = {
   fabVisible: boolean
@@ -206,7 +212,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           throw new Error('not signed in')
         }
       } catch (error) {
-        const fallback = offlineAssistantReply(prompt, pathname, helpDocId, error)
+        const fallback = offlineAssistantReply(
+          text,
+          pathname,
+          helpDocId,
+          error,
+          workspaceRfp ?? null,
+        )
         updateMessageContent(thread.id, assistantId, fallback)
         setActiveThread(getThread(thread.id) ?? null)
         refreshThreads()
@@ -229,9 +241,15 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(
     (content: string) => {
-      void runAssistantTurn(content, content)
+      const helpArticle = helpArticleFromLocation(pathname, helpDocId)
+      const aiPrompt = wrapUserQuestionForAssistant(content, {
+        pathname,
+        helpDocId,
+        helpArticle,
+      })
+      void runAssistantTurn(content, aiPrompt)
     },
-    [runAssistantTurn],
+    [helpDocId, pathname, runAssistantTurn],
   )
 
   const askXpediOo = useCallback(
@@ -316,10 +334,19 @@ function offlineAssistantReply(
   pathname: string,
   helpDocId: string | null,
   error: unknown,
+  rfp?: WorkspaceRfp | null,
 ): string {
-  const fromHelp = resolveHelpForOfflineReply(prompt, pathname, helpDocId)
-  if (fromHelp) {
-    return formatHelpArticleAsPlainReply(fromHelp, prompt)
+  const reasoned = tryReasoningReply({
+    prompt,
+    pathname,
+    helpDocId,
+    rfp,
+  })
+  if (reasoned) return reasoned.replace(/\*\*/g, '')
+
+  const explainArticle = resolveHelpArticleForExplain(prompt, pathname, helpDocId)
+  if (explainArticle && isExplainIntent(prompt)) {
+    return summarizeHelpArticleForExplain(explainArticle)
   }
   const lower = prompt.toLowerCase()
   for (const [key, help] of Object.entries(XPEDIOO_STEP_HELP)) {

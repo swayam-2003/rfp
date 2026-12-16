@@ -65,27 +65,13 @@ export function buildHelpGroundedUserPrompt(
 ): string {
   return `${instruction}
 
-Use the Help article below as the main source. Describe what RFP Studio ships today; if the article mentions something not built yet, say so briefly or skip it.
+Summarize in your own words for the user. Do not paste the Help article verbatim.
 
 HELP — ${article.group} · ${article.title}
 ${article.body}`
 }
 
-export function formatHelpArticleAsPlainReply(
-  article: HelpArticle,
-  userPrompt: string,
-): string {
-  const ask = userPrompt.toLowerCase()
-  const body = article.body.replace(/\*\*/g, '').trim()
-  const lead =
-    ask.includes('what should') || ask.includes('next')
-      ? `On **${article.title}**, focus on:\n`
-      : `${article.title}\n\n`
-  const trimmed = body.length > 2200 ? `${body.slice(0, 2199)}…` : body
-  return `${lead.replace(/\*\*/g, '')}${trimmed}`
-}
-
-export function resolveHelpForOfflineReply(
+export function resolveHelpArticleForExplain(
   prompt: string,
   pathname: string,
   helpDocId?: string | null,
@@ -95,8 +81,8 @@ export function resolveHelpForOfflineReply(
     const byTitle = findHelpArticleByTitle(explainMatch[1])
     if (byTitle) return byTitle
   }
-  const fromPath = helpArticleFromLocation(pathname, helpDocId)
-  if (fromPath && pathname.startsWith('/help')) return fromPath
-  if (fromPath && /explain|what should|help|step/i.test(prompt)) return fromPath
+  if (/explain this step|what should i do next/i.test(prompt.trim())) {
+    return helpArticleFromLocation(pathname, helpDocId)
+  }
   return null
 }

@@ -21,8 +21,8 @@ import {
 } from '@/content/help'
 
 export function HelpPage() {
-  const { showMeOnScreen, startTour } = useScreenTour()
-  const { askXpediOoAboutHelpTopic, setPanelOpen } = useAssistant()
+  const { showMeOnScreen } = useScreenTour()
+  const { askXpediOoAboutHelpArticle, setPanelOpen } = useAssistant()
   const [searchParams, setSearchParams] = useSearchParams()
   const docId = searchParams.get('doc') ?? DEFAULT_HELP_ARTICLE_ID
   const [query, setQuery] = useState('')
@@ -114,8 +114,7 @@ export function HelpPage() {
                     setPanelOpen(false)
                     showMeOnScreen(key)
                   }}
-                  onShowCurrentScreen={() => startTour()}
-                  onAskXpediOo={() => askXpediOoAboutHelpTopic(active.title)}
+                  onAskXpediOo={() => askXpediOoAboutHelpArticle(active)}
                 />
                 <div className="my-4 border-b border-border" />
                 <HelpArticleBody markdown={active.body} />
@@ -145,12 +144,10 @@ export function HelpPage() {
 function HelpArticleActions({
   article,
   onShowMe,
-  onShowCurrentScreen,
   onAskXpediOo,
 }: {
   article: HelpArticle
   onShowMe: (tourKey: string) => void
-  onShowCurrentScreen: () => void
   onAskXpediOo: () => void
 }) {
   const tourKey = screenTourKeyForArticle(article)
@@ -164,14 +161,14 @@ function HelpArticleActions({
           <Sparkles className="mr-1.5 h-4 w-4" aria-hidden />
           Show me on screen
         </Button>
-      ) : (
-        <Button type="button" size="sm" variant="outline" onClick={onShowCurrentScreen}>
-          <Sparkles className="mr-1.5 h-4 w-4" aria-hidden />
-          Show me how (this screen)
-        </Button>
-      )}
+      ) : null}
       {showAsk ? (
-        <Button type="button" size="sm" variant="outline" onClick={onAskXpediOo}>
+        <Button
+          type="button"
+          size="sm"
+          variant={showTour ? 'outline' : 'default'}
+          onClick={onAskXpediOo}
+        >
           Ask XpediOo about this
         </Button>
       ) : null}

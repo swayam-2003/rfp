@@ -1,8 +1,13 @@
 import { tourKeyFromPath } from '@/lib/screen-tour-routes'
 import type { WorkspaceRequirement, WorkspaceRfp } from '@/lib/workspace/rfp-types'
+import {
+  helpArticleFromLocation,
+  helpCatalogTitles,
+} from '@/lib/xpedioo-help-context'
 
 export function buildXpediOoAssistantContext(input: {
   pathname: string
+  helpDocId?: string | null
   userName?: string
   rfp?: WorkspaceRfp | null
   requirements?: WorkspaceRequirement[]
@@ -22,10 +27,21 @@ export function buildXpediOoAssistantContext(input: {
     input.requirements?.find((r) => r.id === input.selectedRequirementId) ??
     input.requirements?.[0]
 
+  const helpArticle = helpArticleFromLocation(input.pathname, input.helpDocId)
+
   return {
     screen,
     pathname: input.pathname,
     userName: input.userName,
+    helpArticle: helpArticle
+      ? {
+          id: helpArticle.id,
+          title: helpArticle.title,
+          group: helpArticle.group,
+          body: helpArticle.body.slice(0, 12_000),
+        }
+      : null,
+    helpCatalog: helpCatalogTitles(),
     rfp: input.rfp
       ? {
           id: input.rfp.id,

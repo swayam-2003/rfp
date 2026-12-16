@@ -18,9 +18,14 @@ const STEP_LABELS: Record<string, string> = {
 export function xpediOoContextLine(input: {
   screenKey: string
   pathname: string
+  helpArticleTitle?: string | null
   rfp?: WorkspaceRfp | null
   selectedRequirement?: WorkspaceRequirement | null
 }): string {
+  if (input.pathname.startsWith('/help') && input.helpArticleTitle) {
+    let line = `Help · ${input.helpArticleTitle}`
+    return line
+  }
   const workspaceMatch = input.pathname.match(/\/workspace\/(\w+)/)
   const stepId = workspaceMatch?.[1] ?? input.screenKey
   const step = STEP_LABELS[stepId] ?? stepId

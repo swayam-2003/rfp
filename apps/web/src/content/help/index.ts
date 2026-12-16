@@ -22,6 +22,16 @@ export const HELP_DOC_GROUPS = [
 
 export const HELP_ARTICLES = articles as HelpArticle[]
 
+/** Help pages that may launch **Show me on screen** (steps 1–5 + Knowledge hub). */
+export const SHOW_ON_SCREEN_ARTICLE_IDS = new Set([
+  'qualify',
+  'answer',
+  'review',
+  'export',
+  'emails',
+  'knowledge',
+])
+
 const byId = new Map(HELP_ARTICLES.map((article) => [article.id, article]))
 
 export function getHelpArticle(id: string): HelpArticle {
@@ -34,31 +44,12 @@ export function helpArticleForWorkspaceStep(step: string): HelpArticle | undefin
 
 export const DEFAULT_HELP_ARTICLE_ID = 'welcome'
 
-/** Help articles that map to a live in-app tour (features we can highlight today). */
-const ARTICLE_SCREEN_TOUR: Record<string, string> = {
-  welcome: 'home',
-  navigation: 'home',
-  'new-rfp': 'home',
-  'first-rfp': 'qualify',
-  qualify: 'qualify',
-  answer: 'answer',
-  review: 'review',
-  export: 'export',
-  emails: 'emails',
-  knowledge: 'knowledge',
-  assignments: 'assignments',
-  routing: 'assignments',
-}
-
-/** Tour key for **Show me on screen**, or null when no guided tour exists. */
 export function screenTourKeyForArticle(article: HelpArticle): string | null {
-  if (article.isGlossary) return null
+  if (!SHOW_ON_SCREEN_ARTICLE_IDS.has(article.id)) return null
   const key =
     article.screenTour ??
-    ARTICLE_SCREEN_TOUR[article.id] ??
-    (article.workspaceStep && isKnownScreenTour(article.workspaceStep)
-      ? article.workspaceStep
-      : null)
+    article.workspaceStep ??
+    (article.id === 'knowledge' ? 'knowledge' : article.id)
   if (!key || !isKnownScreenTour(key)) return null
   return key
 }

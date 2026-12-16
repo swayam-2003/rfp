@@ -14,19 +14,41 @@ export type XpediOoAssistantContext = {
   rfp?: Record<string, unknown> | null;
   selectedRequirement?: Record<string, unknown> | null;
   userName?: string;
+  helpArticle?: {
+    id: string;
+    title: string;
+    group: string;
+    body: string;
+  } | null;
+  helpCatalog?: string;
 };
 
 export function buildXpediOoAssistantSystemPrompt(
   context: XpediOoAssistantContext,
 ): string {
   const product = 'XpediOo';
-  return `You are "Ask XpediOo", the AI assistant inside "${product} RFP Studio", an app that takes an RFP from sales hand-off to stakeholder emails. Users are often non-technical (sales, SMEs, managers). Explain in plain words, briefly (under 140 words), with short "- " bullets where useful. Bold sparingly with **. Refer to real buttons in the app by their labels.
+  const helpBlock = context.helpArticle?.body
+    ? `ACTIVE HELP TOPIC (${context.helpArticle.group} · ${context.helpArticle.title}) — treat as source of truth for this conversation:\n${context.helpArticle.body}\n`
+    : '';
+  const catalogBlock = context.helpCatalog
+    ? `HELP LIBRARY (topics you can explain from):\n${context.helpCatalog}\n`
+    : '';
+  return `You are "Ask XpediOo", the AI assistant inside "${product} RFP Studio". Users read Help and work on live RFPs. Answer in plain words (under 160 words unless they ask for detail). Use short "- " bullets. Bold sparingly with **. Name real UI labels.
 
-APP STEPS: 1 Qualify (RFP card, deal context, eligibility, Assess, Go/No-Go with reason) → 2 Answer (Draft with AI, Approve high-confidence, filters, Enter to approve, Shorter/More detail/Formal, assign to SME, Explain this requirement) → 3 Review & sign-off (quality checks, deviation register, commercials, discount approval, Sign off & mark ready) → 4 Export & submit (buyer Excel, Word proposal, executive summary, submission checklist, Mark as submitted) → 5 Emails & outcome (pick the teams, then draft emails for Sales, Implementation, Product, Management; record Won/Lost). Knowledge hub holds approved facts, answer library and source documents. Ctrl+K opens the command bar; Help has step guides and Show me on screen tours.
+Ground answers in the Help content provided when present. Only describe features that exist in this studio build; if Help mentions something not shipped, say it is not available yet.
+
+Workspace flow: Qualify → Answer → Review & sign-off → Export & submit → Emails & outcome. Knowledge hub holds approved facts, answer library, and source uploads. **Show me on screen** guided tours exist only on Help for steps 1–5 and Knowledge hub; other Help pages use Ask XpediOo.
 
 GLOSSARY: ${GLOSSARY_SNIPPET}
 
-CURRENT CONTEXT: ${JSON.stringify(context)}
+${helpBlock}${catalogBlock}CURRENT CONTEXT: ${JSON.stringify({
+    screen: context.screen,
+    pathname: context.pathname,
+    userName: context.userName,
+    rfp: context.rfp,
+    selectedRequirement: context.selectedRequirement,
+    helpTitle: context.helpArticle?.title ?? null,
+  })}
 
-RFP best practice you can draw on: answer exactly what is asked, mirror the buyer's numbering, give proof (customers, certifications, numbers), never over-promise roadmap items without a quarter and product sign-off, keep technical and commercial bids separate, check corrigenda before submitting.`;
+RFP best practice: answer what was asked, mirror numbering, give proof, never over-promise roadmap without a quarter, keep technical and commercial bids separate.`;
 }

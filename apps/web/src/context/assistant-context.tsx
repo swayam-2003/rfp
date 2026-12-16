@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '@/context/auth-context'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import type { WorkspaceRequirement, WorkspaceRfp } from '@/lib/workspace/rfp-types'
@@ -28,6 +28,13 @@ import {
 import { streamWorkspaceAiText } from '@/lib/workspace-ai-stream'
 import { XPEDIOO_STEP_HELP } from '@/lib/xpedioo-step-help'
 import { allGlossaryTerms } from '@/content/help/glossary'
+import type { HelpArticle } from '@/content/help'
+import {
+  buildHelpGroundedUserPrompt,
+  formatHelpArticleAsPlainReply,
+  helpArticleForScreenKey,
+  resolveHelpForOfflineReply,
+} from '@/lib/xpedioo-help-context'
 
 type AssistantContextValue = {
   fabVisible: boolean
@@ -46,7 +53,7 @@ type AssistantContextValue = {
   removeThread: (id: string) => void
   sendMessage: (content: string) => void
   askXpediOo: (aiPrompt: string, displayInChat?: string) => void
-  askXpediOoAboutHelpTopic: (topicTitle: string) => void
+  askXpediOoAboutHelpArticle: (article: HelpArticle) => void
   thinking: boolean
   openAssistant: () => void
   showFabAndOpen: () => void
@@ -68,6 +75,8 @@ function ensureActiveThread(): AssistantThread {
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { getAccessToken, user } = useAuth()
   const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
+  const helpDocId = pathname.startsWith('/help') ? searchParams.get('doc') : null
   const { data: rfps = [] } = useLiveDocumentCollection<WorkspaceRfp>('rfps')
   const workspaceRfpId = pathname.match(/\/rfps\/([^/]+)/)?.[1]
   const workspaceRfp = workspaceRfpId
@@ -177,6 +186,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const token = getAccessToken()
       const context = buildXpediOoAssistantContext({
         pathname,
+        helpDocId,
         userName: user?.name,
         rfp: workspaceRfp ?? null,
         requirements,
@@ -196,10 +206,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           throw new Error('not signed in')
         }
       } catch (error) {
-        const fallback =
-          error instanceof Error && error.message && !error.message.includes('not signed in')
-            ? `Could not reach the AI service (${error.message}). Restart the API after pulling latest changes, then try again.`
-            : offlineAssistantReply(prompt)
+        const fallback = offlineAssistantReply(prompt, pathname, helpDocId, error)
         updateMessageContent(thread.id, assistantId, fallback)
         setActiveThread(getThread(thread.id) ?? null)
         refreshThreads()
@@ -210,6 +217,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     [
       activeThread,
       getAccessToken,
+      helpDocId,
       pathname,
       refreshThreads,
       requirements,
@@ -234,12 +242,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     [runAssistantTurn, showFabAndOpen],
   )
 
-  const askXpediOoAboutHelpTopic = useCallback(
-    (topicTitle: string) => {
-      askXpediOo(
-        `Explain "${topicTitle}" in the RFP workspace in plain words, and tell me the most important thing to get right.`,
-        `Explain: ${topicTitle}`,
+  const askXpediOoAboutHelpArticle = useCallback(
+    (article: HelpArticle) => {
+      const prompt = buildHelpGroundedUserPrompt(
+        article,
+        'Explain this help topic in plain words for someone using RFP Studio. Say what to do first and what matters most.',
       )
+      askXpediOo(prompt, `Explain: ${article.title}`)
     },
     [askXpediOo],
   )
@@ -262,7 +271,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       removeThread,
       sendMessage,
       askXpediOo,
-      askXpediOoAboutHelpTopic,
+      askXpediOoAboutHelpArticle,
       thinking,
       openAssistant,
       showFabAndOpen,
@@ -283,7 +292,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       removeThread,
       sendMessage,
       askXpediOo,
-      askXpediOoAboutHelpTopic,
+      askXpediOoAboutHelpArticle,
       thinking,
       openAssistant,
       showFabAndOpen,
@@ -302,7 +311,16 @@ export function useAssistant() {
   return ctx
 }
 
-function offlineAssistantReply(prompt: string): string {
+function offlineAssistantReply(
+  prompt: string,
+  pathname: string,
+  helpDocId: string | null,
+  error: unknown,
+): string {
+  const fromHelp = resolveHelpForOfflineReply(prompt, pathname, helpDocId)
+  if (fromHelp) {
+    return formatHelpArticleAsPlainReply(fromHelp, prompt)
+  }
   const lower = prompt.toLowerCase()
   for (const [key, help] of Object.entries(XPEDIOO_STEP_HELP)) {
     if (lower.includes(key) || lower.includes(`step ${key}`)) {
@@ -312,8 +330,15 @@ function offlineAssistantReply(prompt: string): string {
   const glossary = allGlossaryTerms()
   const hit = Object.keys(glossary).find((k) => lower.includes(k.toLowerCase()))
   if (hit) return `${hit}: ${glossary[hit]}`
-  if (lower.includes('help') || lower.includes('explain:')) {
-    return 'Configure OpenRouter or Anthropic on the API (`OPENROUTER_API_KEY` / `LLM_PROVIDER`) or in Settings → AI for live Ask XpediOo answers. Until then, use **Show me on screen** on Help articles for a guided tour.'
+  const screenArticle = helpArticleForScreenKey(
+    pathname.match(/\/workspace\/(\w+)/)?.[1] ?? 'home',
+  )
+  if (screenArticle) return formatHelpArticleAsPlainReply(screenArticle, prompt)
+  if (error instanceof Error && error.message.includes('not signed in')) {
+    return 'Sign in to use live AI answers. You can still read Help or use Show me on screen on workspace step articles.'
   }
-  return 'Ask XpediOo could not reach the AI service. Check Settings → AI, or use **Show me on screen** from Help for a guided walkthrough of this step.'
+  if (error instanceof Error && error.message) {
+    return `Live AI is unavailable (${error.message}). Open Help for this topic, or use Show me on screen on steps 1–5 and Knowledge hub.`
+  }
+  return 'Live AI is unavailable. Open Help for this topic, or use Show me on screen on workspace step articles.'
 }

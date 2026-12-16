@@ -11,12 +11,18 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useLocation } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { useAssistant } from '@/context/assistant-context'
 import { tourKeyFromPath, useOptionalScreenTour } from '@/context/screen-tour-context'
 import { useLiveDocumentCollection } from '@/hooks/use-live-document-collection'
 import type { WorkspaceRequirement, WorkspaceRfp } from '@/lib/workspace/rfp-types'
 import { xpediOoContextLine } from '@/lib/xpedioo-context-line'
+import {
+  buildHelpGroundedUserPrompt,
+  helpArticleForScreenKey,
+  helpArticleFromLocation,
+} from '@/lib/xpedioo-help-context'
+import { isKnownScreenTour } from '@/features/screen-tour/screen-tours'
 import { toast } from '@/components/ui/toast'
 import { ASSISTANT_NAME } from '@/lib/assistant-brand'
 import {
@@ -66,7 +72,13 @@ export function AssistantPanel({
   } = useAssistant()
   const screenTour = useOptionalScreenTour()
   const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
+  const helpDocId = pathname.startsWith('/help') ? searchParams.get('doc') : null
   const screenKey = tourKeyFromPath(pathname)
+  const helpArticle = helpArticleFromLocation(pathname, helpDocId)
+  const tourAllowed =
+    isKnownScreenTour(screenKey) &&
+  ['qualify', 'answer', 'review', 'export', 'emails', 'knowledge'].includes(screenKey)
   const { data: rfps = [] } = useLiveDocumentCollection<WorkspaceRfp>('rfps')
   const workspaceRfpId = pathname.match(/\/rfps\/([^/]+)/)?.[1]
   const workspaceRfp = workspaceRfpId
@@ -80,6 +92,7 @@ export function AssistantPanel({
   const contextLine = xpediOoContextLine({
     screenKey,
     pathname,
+    helpArticleTitle: helpArticle?.title,
     rfp: workspaceRfp,
     selectedRequirement,
   })
@@ -205,8 +218,8 @@ export function AssistantPanel({
           <div className="sidebar-nav-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-                Hi! I am XpediOo. Ask about this RFP, a requirement, a term, or what to do next.
-                For step-by-step guides, open Help or use Show me how below.
+                Hi! I am XpediOo. I answer from Help and your current screen — RFP steps,
+                Knowledge hub, settings, and glossary terms.
               </div>
             ) : null}
             {messages.map((msg) => (
@@ -234,12 +247,24 @@ export function AssistantPanel({
           <div className="flex shrink-0 flex-wrap gap-1.5 border-t border-border px-3 py-2">
             <QuickChip
               label="Explain this step"
-              onClick={() =>
+              onClick={() => {
+                const article =
+                  helpArticle ?? helpArticleForScreenKey(screenKey)
+                if (article) {
+                  askXpediOo(
+                    buildHelpGroundedUserPrompt(
+                      article,
+                      'Explain this screen or help topic for me. What should I do here?',
+                    ),
+                    'Explain this step',
+                  )
+                  return
+                }
                 askXpediOo(
-                  `explain step ${screenKey} in the rfp workspace`,
+                  `Explain where I am in RFP Studio (${screenKey}) and what to do next.`,
                   'Explain this step',
                 )
-              }
+              }}
             />
             {answerStep && selectedRequirement ? (
               <QuickChip
@@ -252,15 +277,24 @@ export function AssistantPanel({
                 }
               />
             ) : null}
-            <QuickChip label="Show me how" onClick={() => startTour(screenKey)} />
+            {tourAllowed ? (
+              <QuickChip label="Show me how" onClick={() => startTour(screenKey)} />
+            ) : null}
             <QuickChip
               label="What should I do next?"
-              onClick={() =>
+              onClick={() => {
+                const article =
+                  helpArticle ?? helpArticleForScreenKey(screenKey)
+                const instruction = workspaceRfp
+                  ? `Given the open RFP (${workspaceRfp.buyer || workspaceRfp.title || 'this bid'}), what should I do next on this screen? Name specific buttons.`
+                  : 'What should I do next on this screen? Name specific buttons or Help topics.'
                 askXpediOo(
-                  'Given the current RFP workspace context, what should I do next? Be specific about which button to press.',
+                  article
+                    ? buildHelpGroundedUserPrompt(article, instruction)
+                    : instruction,
                   'What should I do next?',
                 )
-              }
+              }}
             />
           </div>
 

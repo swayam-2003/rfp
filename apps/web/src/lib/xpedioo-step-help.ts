@@ -20,5 +20,5 @@ The better this is, the faster drafting becomes.`,
   review: `**Step 3: Review & sign-off.** Approve all requirements, then **Sign off and mark Ready**.`,
   export: `**Step 4: Export & submit.** Download the compliance matrix (.xlsx) and **Mark submitted**.`,
   emails: `**Step 5: Emails & outcome.** Mark emails sent and record **Won** or **Lost**.`,
-  help: 'You are in **Help**. Use **Show me on screen** on a step article to jump to that screen with a guided tour.',
+  help: 'You are in **Help**. **Show me on screen** is on workspace steps 1–5 and Knowledge hub; other topics use **Ask XpediOo about this**.',
 }

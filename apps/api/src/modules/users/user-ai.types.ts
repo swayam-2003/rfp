@@ -3,7 +3,8 @@ export type AiProviderId =
   | 'openai'
   | 'anthropic'
   | 'gemini'
-  | 'openrouter';
+  | 'openrouter'
+  | 'ollama';
 
 export type UserAiPreferences = {
   provider: AiProviderId;

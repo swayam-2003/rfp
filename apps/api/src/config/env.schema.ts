@@ -27,8 +27,22 @@ export const envSchema = z.object({
   S3_REGION: z.string().default('us-east-1'),
   APP_ENCRYPTION_KEY: z.string().optional().default(''),
   LLM_PROVIDER: z
-    .enum(['fake', 'openai', 'anthropic', 'gemini', 'openrouter'])
+    .enum(['fake', 'openai', 'anthropic', 'gemini', 'openrouter', 'ollama'])
     .default('fake'),
+  OLLAMA_BASE_URL: z.string().optional().default('http://localhost:11434/v1'),
+  OLLAMA_API_KEY: z.string().optional().default('ollama'),
+  OLLAMA_DEFAULT_MODEL: z
+    .string()
+    .optional()
+    .default('qwen2.5:7b-instruct-q4_K_M'),
+  OLLAMA_PARSE_MODEL: z
+    .string()
+    .optional()
+    .default('qwen2.5:14b-instruct-q4_K_M'),
+  OLLAMA_ASSISTANT_MODEL: z
+    .string()
+    .optional()
+    .default('qwen2.5:7b-instruct-q4_K_M'),
   ANTHROPIC_API_KEY: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_DEFAULT_MODEL: z.string().optional().default('gpt-4.1'),

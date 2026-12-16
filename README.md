@@ -7,7 +7,7 @@ End-to-end workspace for **reading tenders**, **qualifying deals**, **drafting c
 | **API** | NestJS · Prisma · Postgres (+ pgvector) · Redis · JWT auth |
 | **Web** | React 18 · Vite · TanStack Query · Apple-inspired design tokens |
 | **Storage** | Workspace documents in Postgres; binaries via SeaweedFS or S3/MinIO |
-| **AI** | Pluggable LLM (OpenAI, Anthropic, OpenRouter, Gemini) + Zod-validated prompts |
+| **AI** | Pluggable LLM (OpenAI, Anthropic, OpenRouter, Gemini, **Ollama**) + Zod-validated prompts |
 
 ---
 
@@ -136,6 +136,7 @@ Register the redirect URI in Google Cloud Console.
 ### AI (optional but recommended for drafting / assess)
 
 In `apps/api/.env`, set e.g. `LLM_PROVIDER=openai` and `OPENAI_API_KEY=...`, or Anthropic / OpenRouter / Gemini per `.env.example`.  
+For **local Ollama**, see [docs/ollama-local-ai.md](docs/ollama-local-ai.md) and set `LLM_PROVIDER=ollama` (adapter is included, off by default).  
 Users can also store per-user keys via **Settings → AI & models** when encryption is configured (`APP_ENCRYPTION_KEY`).
 
 ### Object storage

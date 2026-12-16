@@ -78,6 +78,11 @@ export class AppConfigService {
       embeddingProvider: this.env.EMBEDDING_PROVIDER,
       embeddingApiKey: this.env.EMBEDDING_API_KEY ?? '',
       embeddingDimensions: this.env.EMBEDDING_DIMENSIONS,
+      ollamaBaseUrl: this.env.OLLAMA_BASE_URL,
+      ollamaApiKey: this.env.OLLAMA_API_KEY ?? 'ollama',
+      ollamaDefaultModel: this.env.OLLAMA_DEFAULT_MODEL,
+      ollamaParseModel: this.env.OLLAMA_PARSE_MODEL,
+      ollamaAssistantModel: this.env.OLLAMA_ASSISTANT_MODEL,
     };
   }
 

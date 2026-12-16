@@ -5,6 +5,7 @@ import { AnthropicLlmProvider } from './adapters/anthropic-llm.provider';
 import { GeminiLlmProvider } from './adapters/gemini-llm.provider';
 import { OpenAiLlmProvider } from './adapters/openai-llm.provider';
 import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
+import { OllamaLlmProvider } from './adapters/ollama-llm.provider';
 import { AiRunService } from './ai-run.service';
 import { AiService } from './ai.service';
 import { EmbeddingProvider } from './ports/embedding.provider';
@@ -24,6 +25,7 @@ import { UserAiController } from '../users/user-ai.controller';
     AnthropicLlmProvider,
     GeminiLlmProvider,
     OpenRouterLlmProvider,
+    OllamaLlmProvider,
     {
       provide: EmbeddingProvider,
       useClass: FakeEmbeddingProvider,

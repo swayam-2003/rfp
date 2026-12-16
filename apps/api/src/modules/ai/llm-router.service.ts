@@ -7,6 +7,7 @@ import { FakeLlmProvider } from './adapters/fake-llm.provider';
 import { GeminiLlmProvider } from './adapters/gemini-llm.provider';
 import { OpenAiLlmProvider } from './adapters/openai-llm.provider';
 import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
+import { OllamaLlmProvider } from './adapters/ollama-llm.provider';
 import { LlmProvider } from './ports/llm.provider';
 import type { AiProviderId } from '../users/user-ai.types';
 
@@ -20,7 +21,19 @@ export class LlmRouterService {
     private readonly anthropic: AnthropicLlmProvider,
     private readonly gemini: GeminiLlmProvider,
     private readonly openrouter: OpenRouterLlmProvider,
+    private readonly ollama: OllamaLlmProvider,
   ) {}
+
+  private ollamaConfig() {
+    const ai = this.config.ai;
+    return {
+      baseUrl: ai.ollamaBaseUrl,
+      apiKey: ai.ollamaApiKey,
+      defaultModel: ai.ollamaDefaultModel,
+      parseModel: ai.ollamaParseModel,
+      assistantModel: ai.ollamaAssistantModel,
+    };
+  }
 
   private defaultModelFor(provider: AiProviderId): string {
     const ai = this.config.ai;
@@ -28,6 +41,7 @@ export class LlmRouterService {
     if (provider === 'anthropic') return ai.anthropicDefaultModel;
     if (provider === 'gemini') return ai.geminiDefaultModel;
     if (provider === 'openrouter') return ai.openrouterDefaultModel;
+    if (provider === 'ollama') return ai.ollamaDefaultModel;
     return 'fake';
   }
 
@@ -48,6 +62,9 @@ export class LlmRouterService {
     if (provider === 'openrouter') {
       return this.openrouter.withCredentials(apiKey, model);
     }
+    if (provider === 'ollama') {
+      return this.ollama.withConfig(this.ollamaConfig(), model);
+    }
     return this.fake;
   }
 
@@ -58,6 +75,9 @@ export class LlmRouterService {
         ai.openaiApiKey,
         ai.openaiDefaultModel,
       );
+    }
+    if (ai.llmProvider === 'ollama') {
+      return this.ollama.withConfig(this.ollamaConfig());
     }
     if (ai.llmProvider === 'openrouter' && ai.openrouterApiKey) {
       return this.openrouter.withCredentials(
@@ -108,7 +128,7 @@ export class LlmRouterService {
           : provider === 'anthropic'
             ? this.config.ai.anthropicApiKey
             : undefined);
-    if (provider !== 'fake' && !apiKey) {
+    if (provider !== 'fake' && provider !== 'ollama' && !apiKey) {
       throw new BadRequestException('API key is required to test');
     }
     const model =
@@ -119,7 +139,9 @@ export class LlmRouterService {
     const llm =
       provider === 'fake'
         ? this.fake
-        : this.providerSession(provider, apiKey!, model);
+        : provider === 'ollama'
+          ? this.ollama.withConfig(this.ollamaConfig(), model)
+          : this.providerSession(provider, apiKey!, model);
 
     await llm.generateJson({
       organizationId: 'test',

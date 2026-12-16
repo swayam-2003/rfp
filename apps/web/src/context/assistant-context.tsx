@@ -360,7 +360,7 @@ function offlineAssistantReply(
   const screenArticle = helpArticleForScreenKey(
     pathname.match(/\/workspace\/(\w+)/)?.[1] ?? 'home',
   )
-  if (screenArticle) return formatHelpArticleAsPlainReply(screenArticle, prompt)
+  if (screenArticle) return summarizeHelpArticleForExplain(screenArticle)
   if (error instanceof Error && error.message.includes('not signed in')) {
     return 'Sign in to use live AI answers. You can still read Help or use Show me on screen on workspace step articles.'
   }

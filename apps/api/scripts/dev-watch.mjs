@@ -28,6 +28,10 @@ function startApi() {
     if (signal === 'SIGTERM' || signal === 'SIGINT') return
     if (code !== 0 && code !== null) {
       console.error(`[api] exited with code ${code}`)
+      console.log('[dev-watch] will retry API in 3s (e.g. if Postgres was still starting)…')
+      setTimeout(() => {
+        if (fs.existsSync(mainJs)) startApi()
+      }, 3000)
     }
   })
 }

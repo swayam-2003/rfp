@@ -24,6 +24,10 @@ import {
   type IngestUploadProgress,
 } from '@/lib/upload/ingest-chunk-upload'
 import { cn } from '@/lib/utils'
+import {
+  downloadDebugJson,
+  parseIngestDebugJson,
+} from '@/features/rfp-workspace/lib/ingest-debug-json'
 
 const idleProgress: IngestUploadProgress = {
   phase: 'idle',
@@ -299,7 +303,43 @@ export function RfpIngestPanel() {
               <Button type="button" variant="outline" onClick={cancelUpload}>
                 Cancel upload
               </Button>
-            ) : null}
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const input = document.createElement('input')
+                  input.type = 'file'
+                  input.accept = 'application/json,.json'
+                  input.onchange = async () => {
+                    const file = input.files?.[0]
+                    if (!file) return
+                    try {
+                      const parsed = parseIngestDebugJson(await file.text())
+                      setPreview(parsed)
+                      setTitle(
+                        parsed.card?.title?.trim() ||
+                          parsed.fileName.replace(/\.[^.]+$/, '') ||
+                          'Debug RFP',
+                      )
+                      toast.success(
+                        `Loaded ${parsed.requirements.length} questions from JSON`,
+                      )
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : 'Invalid debug JSON',
+                      )
+                    }
+                  }
+                  input.click()
+                }}
+              >
+                Load JSON
+              </Button>
+            )}
           </div>
           {uploading ? (
             <div className="mt-4 w-full max-w-md space-y-2">
@@ -366,6 +406,19 @@ export function RfpIngestPanel() {
                 onClick={() => void confirmCreate('draft')}
               >
                 Create, Assess & AI-draft answers
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  downloadDebugJson(
+                    `${(title || 'rfp').slice(0, 40)}-questions.json`,
+                    preview,
+                  )
+                }
+              >
+                Debug JSON
               </Button>
               <Button
                 type="button"

@@ -20,6 +20,7 @@ import {
   DRAFT_REQS_SYSTEM,
   buildTutorAskSystemPrompt,
   buildAssessPrompt,
+  ASSESS_SYSTEM,
   buildRegretLetterPrompt,
   buildGenApproachPrompt,
   buildGenEmailsPrompt,
@@ -767,8 +768,7 @@ export class RfpAiCompletionService {
       kbQuery,
     });
     return this.ai.generateJson({
-      system:
-        'You assess RFP bid fit. Use approved facts and knowledge library. Respond with valid JSON only matching the schema requested.',
+      system: ASSESS_SYSTEM,
       user: prompt,
       schema,
       purpose: 'workspace-assess-rfp',

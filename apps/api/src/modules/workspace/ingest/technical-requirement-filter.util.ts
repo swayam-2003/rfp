@@ -47,8 +47,24 @@ export function isNonTechnicalBidWorksheet(name: string): boolean {
   );
 }
 
+export function isPortalOrBidProcessText(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    /digital signature|abcprocure|login id and password|mapped documents|class\s*[-–]\s*ii|online bid submission|dsc on organization|windows xp service pack/i.test(
+      t,
+    ) || /register your company in website/i.test(t)
+  );
+}
+
 export function filterToTechnicalBidRequirements<
   T extends { type?: string; text?: string },
 >(rows: T[]): T[] {
-  return rows.filter((row) => isTechnicalBidRequirementType(row.type));
+  return rows.filter((row) => {
+    const text = String(row.text ?? '');
+    if (isPortalOrBidProcessText(text)) return false;
+    if (!String(row.type ?? '').trim()) {
+      return /\b(shall|must)\b/i.test(text) && text.trim().length >= 40;
+    }
+    return isTechnicalBidRequirementType(row.type);
+  });
 }

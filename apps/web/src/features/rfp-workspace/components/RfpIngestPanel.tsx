@@ -243,8 +243,10 @@ export function RfpIngestPanel() {
     }
   }
 
-  const pct =
-    progress.bytesTotal > 0
+  const parsing = progress.phase === 'parsing'
+  const pct = parsing
+    ? null
+    : progress.bytesTotal > 0
       ? Math.min(100, Math.round((progress.bytesUploaded / progress.bytesTotal) * 100))
       : 0
 
@@ -345,18 +347,20 @@ export function RfpIngestPanel() {
             <div className="mt-4 w-full max-w-md space-y-2">
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-primary transition-[width]"
-                  style={{ width: `${pct}%` }}
+                  className={
+                    parsing
+                      ? 'h-full w-full animate-pulse rounded-full bg-primary/70'
+                      : 'h-full rounded-full bg-primary transition-[width]'
+                  }
+                  style={parsing ? undefined : { width: `${pct}%` }}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                {progress.phase === 'parsing'
-                  ? 'Parsing requirements…'
+                {parsing
+                  ? 'Parsing requirements with AI… large PDFs can take several minutes. Leave this tab open.'
                   : progress.currentFileName
-                    ? `Uploading ${progress.currentFileName} · ${progress.filesDone + 1}/${progress.filesTotal} files`
-                    : 'Uploading…'}
-                {' · '}
-                {pct}%
+                    ? `Uploading ${progress.currentFileName} · ${progress.filesDone + 1}/${progress.filesTotal} files · ${pct}%`
+                    : `Uploading… · ${pct}%`}
               </p>
             </div>
           ) : status ? (

@@ -58,16 +58,28 @@ export class ExtractionEngineService {
       failed.push(`skipped_${skipped}_low_priority_chunks`);
     }
     const collected: ExtractedRequirement[] = [];
-    for (let i = 0; i < selected.length; i += 1) {
-      const part = await this.extractChunk(
-        user,
-        understanding,
-        selected[i],
-        i,
-        selected.length,
+    const concurrency =
+      this.config.ai.llmProvider === 'ollama' ? 1 : 4;
+    for (let i = 0; i < selected.length; i += concurrency) {
+      const batch = selected.slice(i, i + concurrency);
+      const parts = await Promise.all(
+        batch.map((chunk, bi) =>
+          this.extractChunk(
+            user,
+            understanding,
+            chunk,
+            i + bi,
+            selected.length,
+          ),
+        ),
       );
-      if (!part.ok) failed.push(part.label);
-      collected.push(...part.rows);
+      for (const part of parts) {
+        if (!part.ok) failed.push(part.label);
+        collected.push(...part.rows);
+      }
+      this.log.log(
+        `extract ${Math.min(i + concurrency, selected.length)}/${selected.length} chunks (${collected.length} reqs)`,
+      );
     }
     const numbered = collected.map((row, i) => ({
       ...row,

@@ -33,6 +33,9 @@ class OpenAiSession extends LlmProvider {
         authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(
+        req.purpose === 'health-check' ? 30_000 : 180_000,
+      ),
     });
     if (!res.ok) {
       const text = await res.text();

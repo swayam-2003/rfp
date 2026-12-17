@@ -85,7 +85,15 @@ export class AppConfigService {
       ollamaAssistantModel: this.env.OLLAMA_ASSISTANT_MODEL,
       ollamaEmbedModel: this.env.OLLAMA_EMBED_MODEL,
       ollamaTemperature: this.env.OLLAMA_TEMPERATURE,
+      ingestExtractMaxChunks: this.resolveIngestExtractMaxChunks(),
     };
+  }
+
+  private resolveIngestExtractMaxChunks(): number {
+    const configured = this.env.INGEST_EXTRACT_MAX_CHUNKS;
+    if (configured === 0) return 0;
+    if (configured > 0) return configured;
+    return this.env.LLM_PROVIDER === 'ollama' ? 24 : 0;
   }
 
   get oauth() {

@@ -1,5 +1,7 @@
 # Local AI with Ollama (RFP Studio)
 
+**Switching OpenAI ↔ Ollama:** see [ai-providers/README.md](./ai-providers/README.md).
+
 Guide for **offline models** on Windows: chat, **RFP ingest / parsing**, and (manual) embeddings.  
 RFP Studio ships an **Ollama adapter** in the API — it is **not enabled until you set** `LLM_PROVIDER=ollama`.
 

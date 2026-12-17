@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { AppConfigService } from '../../../../config/app-config.service';
 import type { AuthUser } from '../../../../common/types/auth-user';
 import { AiService } from '../../../ai/ai.service';
 import { unwrapRequirementRows } from '../../../ai/parse-llm-json';
@@ -33,7 +34,10 @@ import { validateRequirements } from './validate-extraction.util';
 export class ExtractionEngineService {
   private readonly log = new Logger(ExtractionEngineService.name);
 
-  constructor(private readonly ai: AiService) {}
+  constructor(
+    private readonly ai: AiService,
+    private readonly config: AppConfigService,
+  ) {}
 
   async extractFromUpload(
     user: AuthUser,
@@ -47,7 +51,8 @@ export class ExtractionEngineService {
     const units = await loadDocumentUnits(buffer, fileName, mimeType);
     const understanding = await this.understand(user, fileName, units);
     const allChunks = buildSectionChunks(units);
-    const { selected, skipped } = selectChunksForExtraction(allChunks);
+    const maxChunks = this.config.ai.ingestExtractMaxChunks;
+    const { selected, skipped } = selectChunksForExtraction(allChunks, maxChunks);
     const failed: string[] = [];
     if (skipped > 0) {
       failed.push(`skipped_${skipped}_low_priority_chunks`);

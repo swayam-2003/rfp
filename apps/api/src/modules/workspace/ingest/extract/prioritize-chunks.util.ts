@@ -2,13 +2,15 @@ import type { SectionChunk } from './section-chunks.util';
 
 const OBLIGATION = /\b(shall|must|should provide|specification|scope of work|annexure|technical)\b/i;
 const SKIP = /table of contents|instructions to bidders|^nit\b|earnest money deposit only/i;
-const MAX_CHUNKS = 24;
-
-export function selectChunksForExtraction(chunks: SectionChunk[]): {
+export function selectChunksForExtraction(
+  chunks: SectionChunk[],
+  maxChunks = 24,
+): {
   selected: SectionChunk[];
   skipped: number;
 } {
-  if (chunks.length <= MAX_CHUNKS) {
+  const limit = maxChunks <= 0 ? chunks.length : maxChunks;
+  if (chunks.length <= limit) {
     return { selected: chunks, skipped: 0 };
   }
   const scored = chunks.map((chunk, order) => ({
@@ -17,10 +19,10 @@ export function selectChunksForExtraction(chunks: SectionChunk[]): {
     score: scoreChunk(chunk.text),
   }));
   scored.sort((a, b) => b.score - a.score || a.order - b.order);
-  const top = scored.slice(0, MAX_CHUNKS).sort((a, b) => a.order - b.order);
+  const top = scored.slice(0, limit).sort((a, b) => a.order - b.order);
   return {
     selected: top.map((row) => row.chunk),
-    skipped: chunks.length - MAX_CHUNKS,
+    skipped: chunks.length - limit,
   };
 }
 

@@ -49,7 +49,7 @@ import {
   type KnowledgeCitation,
 } from './knowledge-retrieval.util';
 import { AppConfigService } from '../../../config/app-config.service';
-import { OllamaEmbeddingProvider } from '../../ai/adapters/ollama-embedding.provider';
+import { EmbeddingProvider } from '../../ai/ports/embedding.provider';
 import { unwrapRequirementRows } from '../../ai/parse-llm-json';
 import { normalizeRfpCardRecord } from '../ingest/normalize-rfp-card.util';
 import {
@@ -137,7 +137,7 @@ export class RfpAiCompletionService {
     private readonly ai: AiService,
     private readonly documents: DocumentRecordRepository,
     private readonly config: AppConfigService,
-    private readonly ollamaEmbed: OllamaEmbeddingProvider,
+    private readonly embeddings: EmbeddingProvider,
   ) {}
 
   private async loadFacts(organizationId: string): Promise<Fact[]> {
@@ -474,9 +474,13 @@ export class RfpAiCompletionService {
   private async selectTechnicalChunks(chunks: string[]): Promise<string[]> {
     if (chunks.length <= 2) return chunks;
     const cap = 36;
+    if (this.config.ai.embeddingProvider !== 'ollama') {
+      const keyword = chunks.filter(looksTechnicalRequirementChunk);
+      return keyword.length ? keyword.slice(0, cap) : chunks.slice(0, cap);
+    }
     try {
       const packed = [TECHNICAL_EMBED_QUERY, COMMERCIAL_EMBED_QUERY, ...chunks];
-      const [tech, comm, ...vecs] = await this.ollamaEmbed.embed(packed);
+      const [tech, comm, ...vecs] = await this.embeddings.embed(packed);
       const ranked = chunks
         .map((c, i) => ({
           c,

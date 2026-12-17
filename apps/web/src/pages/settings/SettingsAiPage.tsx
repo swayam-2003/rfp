@@ -27,6 +27,17 @@ type UserAiPublic = {
   model?: string
   keyHint?: string
   configured: boolean
+  serverLlmProvider?: string
+  personalKeyActive?: boolean
+}
+
+const SERVER_PROVIDER_LABEL: Record<string, string> = {
+  fake: 'Demo',
+  openai: 'OpenAI (.env)',
+  ollama: 'Ollama (local)',
+  anthropic: 'Anthropic (.env)',
+  openrouter: 'OpenRouter (.env)',
+  gemini: 'Gemini (.env)',
 }
 
 const PROVIDER_LABEL: Record<AiProvider, string> = {
@@ -145,8 +156,8 @@ export function SettingsAiPage() {
             Personal LLM provider
           </CardTitle>
           <CardDescription>
-            When unset, AI features use the built-in demo provider. Configure a key to run real
-            models on drafts, suggestions, and extractions.
+            The API uses <strong>apps/api/.env</strong> first (<code>LLM_PROVIDER</code>). An
+            optional personal key only overrides when it matches that provider.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -157,6 +168,35 @@ export function SettingsAiPage() {
             </div>
           ) : (
             <>
+              {data?.serverLlmProvider ? (
+                <p className="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+                  Server AI:{' '}
+                  <span className="font-medium">
+                    {SERVER_PROVIDER_LABEL[data.serverLlmProvider] ?? data.serverLlmProvider}
+                  </span>
+                  {data.serverLlmProvider === 'ollama'
+                    ? ' — personal keys are ignored; configure Ollama in .env.'
+                    : data.personalKeyActive
+                      ? ' — your saved key is in use.'
+                      : data.serverLlmProvider !== 'fake'
+                        ? ' — org .env API key is in use.'
+                        : null}
+                </p>
+              ) : null}
+
+              {data &&
+              data.configured &&
+              data.serverLlmProvider &&
+              data.serverLlmProvider !== 'fake' &&
+              data.serverLlmProvider !== 'ollama' &&
+              data.provider !== data.serverLlmProvider ? (
+                <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                  Your saved provider ({PROVIDER_LABEL[data.provider as AiProvider] ?? data.provider})
+                  does not match the server ({data.serverLlmProvider}). Clear personal settings or
+                  switch to demo — the server .env key is used instead.
+                </p>
+              ) : null}
+
               {data && !data.configured && data.provider !== 'fake' ? (
                 <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
                   Provider is set to {PROVIDER_LABEL[data.provider]} but no key is stored. Add a

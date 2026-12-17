@@ -45,6 +45,7 @@ import { UserAiController } from '../users/user-ai.controller';
     AiService,
     AiRunService,
     LlmRouterService,
+    EmbeddingProvider,
     OllamaEmbeddingProvider,
   ],
 })

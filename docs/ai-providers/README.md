@@ -83,9 +83,15 @@ Large PDFs (150+ pages) can produce **60+** chunks (~5.5k chars each). Capping a
 
 ## Per-user API keys (UI)
 
-Settings → **AI keys** can store a personal provider/key. That is used **only when** `LLM_PROVIDER` is **not** `ollama`. With `LLM_PROVIDER=ollama`, the API always uses local Ollama for every user.
+Settings → **AI keys** are **optional** and never hijack the server:
 
-With `LLM_PROVIDER=openai`, org `.env` key is the default; user keys override when configured.
+| `LLM_PROVIDER` in `.env` | What runs |
+|--------------------------|-----------|
+| **ollama** | Local Ollama only (personal keys ignored) |
+| **openai** (etc.) | Org `.env` API key; personal key applies **only** if provider matches (e.g. your OpenAI key replaces org OpenAI) |
+| **fake** | Demo unless you configure a personal cloud key |
+
+If you previously saved **Ollama** under AI keys but switched `.env` to **openai**, clear personal settings (**Clear key** on Settings → AI) or leave them — the API now ignores mismatched providers automatically. **Restart the API** after `.env` changes.
 
 ## Run stack
 

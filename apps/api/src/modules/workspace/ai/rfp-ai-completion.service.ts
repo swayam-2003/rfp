@@ -43,6 +43,7 @@ import {
 import {
   hasAdequateKnowledgeSupport,
   pickKnowledgeCitations,
+  collapseLibraryRowsByAnswer,
   scoreLibraryRow,
   tokeniseRequirementQuery,
   type KnowledgeCitation,
@@ -166,7 +167,9 @@ export class RfpAiCompletionService {
     budget = 5_000,
     maxRows = 120,
   ): Promise<{ chunks: KbChunk[]; packed: string }> {
-    const library = await this.loadLibraryRows(organizationId);
+    const library = collapseLibraryRowsByAnswer(
+      await this.loadLibraryRows(organizationId),
+    );
     const tokens = tokeniseRequirementQuery(query);
     const scored = library
       .map((row) => ({ ...row, score: scoreLibraryRow(row, tokens) }))

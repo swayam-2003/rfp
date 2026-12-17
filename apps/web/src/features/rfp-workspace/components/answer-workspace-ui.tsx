@@ -4,6 +4,7 @@ import type {
   WorkspaceRequirement,
 } from '@/lib/workspace/rfp-types'
 import { cn } from '@/lib/utils'
+import { dedupeKnowledgeSources } from '@/features/rfp-workspace/lib/dedupe-knowledge-sources'
 import { splitRequirementBlocks } from '@/features/rfp-workspace/lib/format-requirement-text'
 
 export function complianceTone(compliance: string): string {
@@ -193,12 +194,13 @@ export function KnowledgeUsedHint({
   sources?: KnowledgeSourceUsed[]
   className?: string
 }) {
-  if (!sources?.length) return null
+  const unique = dedupeKnowledgeSources(sources)
+  if (!unique.length) return null
 
   return (
     <span className={cn('group relative inline-flex', className)}>
       <span className="cursor-help rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary">
-        Knowledge used · {sources.length}
+        Knowledge used · {unique.length}
       </span>
       <div
         role="tooltip"
@@ -206,7 +208,7 @@ export function KnowledgeUsedHint({
       >
         <p className="text-xs font-semibold text-foreground">Sources for this draft</p>
         <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
-          {sources.map((s, index) => (
+          {unique.map((s, index) => (
             <li key={`${s.kind}-${s.id}`} className="text-xs">
               <span className="font-mono text-[10px] text-primary">#{index + 1}</span>{' '}
               <span className="font-medium text-foreground">{s.label}</span>
@@ -232,14 +234,15 @@ export function KnowledgeUsedList({
 }: {
   sources?: KnowledgeSourceUsed[]
 }) {
-  if (!sources?.length) return null
+  const unique = dedupeKnowledgeSources(sources)
+  if (!unique.length) return null
   return (
     <section className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
       <p className="text-xs font-semibold text-foreground">
-        Knowledge hub ({sources.length} source{sources.length > 1 ? 's' : ''} used)
+        Knowledge hub ({unique.length} source{unique.length > 1 ? 's' : ''} used)
       </p>
       <ul className="mt-1.5 space-y-1.5">
-        {sources.map((s, index) => (
+        {unique.map((s, index) => (
           <li key={`${s.kind}-${s.id}`} className="text-xs leading-snug">
             <span className="font-mono font-semibold text-primary">#{index + 1}</span>{' '}
             <span className="text-muted-foreground">{SOURCE_KIND_LABEL[s.kind]} —</span>{' '}

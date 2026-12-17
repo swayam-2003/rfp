@@ -374,6 +374,25 @@ export function RfpIngestPanel() {
                 <span className="text-muted-foreground"> · {preview.card.buyer}</span>
               ) : null}
             </p>
+            {preview.extraction &&
+            typeof preview.extraction === 'object' &&
+            'extraction_summary' in preview.extraction ? (
+              <p className="text-xs text-muted-foreground">
+                Structured extraction:{' '}
+                {String(
+                  (preview.extraction as { extraction_summary?: { valid_workspace_rows?: number } })
+                    .extraction_summary?.valid_workspace_rows ?? '—',
+                )}{' '}
+                workspace rows
+                {Array.isArray(
+                  (preview.extraction as { identified_domains?: string[] }).identified_domains,
+                ) &&
+                (preview.extraction as { identified_domains: string[] }).identified_domains
+                  .length > 0
+                  ? ` · ${(preview.extraction as { identified_domains: string[] }).identified_domains.slice(0, 4).join(', ')}`
+                  : null}
+              </p>
+            ) : null}
             <div>
               <label className="text-xs font-medium" htmlFor="rfp-title">
                 Title

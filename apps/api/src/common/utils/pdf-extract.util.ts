@@ -7,9 +7,37 @@ const PDFJS_NOISE = /Warning:\s*TT:|undefined function:\s*\d+/i;
  * That is font-parser noise, not a failed extract. Mute only those lines.
  */
 export async function extractPdfText(buffer: Buffer): Promise<string> {
+  const pages = await extractPdfPages(buffer, 'document.pdf');
+  return pages.map((p) => p.text).join('\n\n');
+}
+
+export async function extractPdfPages(
+  buffer: Buffer,
+  fileName: string,
+): Promise<Array<{ file: string; page: number; text: string }>> {
   return withMutedPdfJsNoise(async () => {
-    const parsed = await pdfParse(buffer);
-    return String(parsed.text ?? '');
+    const pages: Array<{ file: string; page: number; text: string }> = [];
+    let n = 0;
+    await pdfParse(buffer, {
+      pagerender: (pageData: { getTextContent: () => Promise<{ items: Array<{ str?: string }> }> }) => {
+        n += 1;
+        const page = n;
+        return pageData.getTextContent().then((content) => {
+          const text = (content.items ?? [])
+            .map((item) => String(item.str ?? ''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          pages.push({ file: fileName, page, text });
+          return `\f${text}`;
+        });
+      },
+    } as never);
+    if (!pages.length) {
+      const parsed = await pdfParse(buffer);
+      return [{ file: fileName, page: 1, text: String(parsed.text ?? '') }];
+    }
+    return pages;
   });
 }
 

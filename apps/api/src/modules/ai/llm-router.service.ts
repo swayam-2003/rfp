@@ -32,6 +32,7 @@ export class LlmRouterService {
       defaultModel: ai.ollamaDefaultModel,
       parseModel: ai.ollamaParseModel,
       assistantModel: ai.ollamaAssistantModel,
+      temperature: ai.ollamaTemperature ?? 0,
     };
   }
 

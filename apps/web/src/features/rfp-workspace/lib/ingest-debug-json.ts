@@ -33,6 +33,7 @@ export function parseIngestDebugJson(raw: string): IngestParseResult {
       libraryPairs: rec.libraryPairs,
       requirements,
       previewRows: rec.previewRows,
+      extraction: rec.extraction as IngestParseResult['extraction'],
     }
   }
   throw new Error('JSON must be an array of questions or { requirements: [] }')

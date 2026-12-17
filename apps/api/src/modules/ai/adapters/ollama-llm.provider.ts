@@ -15,6 +15,7 @@ export type OllamaLlmConfig = {
   defaultModel: string;
   parseModel: string;
   assistantModel: string;
+  temperature: number;
 };
 
 function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
@@ -33,7 +34,11 @@ function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
 function maxTokensForPurpose(purpose: string): number {
   if (purpose === 'xpedioo-assistant') return 550;
   if (purpose === 'health-check') return 128;
-  if (purpose.includes('extract-reqs') || purpose.includes('assess')) {
+  if (
+    purpose.includes('extract-reqs') ||
+    purpose.includes('extract-rfp') ||
+    purpose.includes('assess')
+  ) {
     return 4096;
   }
   return 2048;
@@ -82,6 +87,7 @@ class OllamaSession extends LlmProvider {
         system: `${req.system}\nRespond with valid JSON only.`,
         user: req.user,
         numPredict: maxTokensForPurpose(req.purpose),
+        temperature: this.config.temperature,
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -96,6 +102,7 @@ class OllamaSession extends LlmProvider {
           system: `${req.system}\nRespond with valid JSON only.`,
           user: req.user,
           numPredict: maxTokensForPurpose(req.purpose),
+          temperature: this.config.temperature,
         });
       }
       throw new ServiceUnavailableException(

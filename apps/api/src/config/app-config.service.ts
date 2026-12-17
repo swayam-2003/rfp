@@ -84,6 +84,7 @@ export class AppConfigService {
       ollamaParseModel: this.env.OLLAMA_PARSE_MODEL,
       ollamaAssistantModel: this.env.OLLAMA_ASSISTANT_MODEL,
       ollamaEmbedModel: this.env.OLLAMA_EMBED_MODEL,
+      ollamaTemperature: this.env.OLLAMA_TEMPERATURE,
     };
   }
 

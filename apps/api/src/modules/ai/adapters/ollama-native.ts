@@ -35,6 +35,7 @@ export async function ollamaChatJson(input: {
   system: string;
   user: string;
   numPredict: number;
+  temperature?: number;
 }): Promise<string> {
   const res = await fetch(`${input.nativeBase}/api/chat`, {
     method: 'POST',
@@ -44,7 +45,10 @@ export async function ollamaChatJson(input: {
       model: input.model,
       stream: false,
       format: 'json',
-      options: { temperature: 0.1, num_predict: input.numPredict },
+      options: {
+        temperature: input.temperature ?? 0,
+        num_predict: input.numPredict,
+      },
       messages: [
         { role: 'system', content: input.system },
         { role: 'user', content: input.user },

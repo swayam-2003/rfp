@@ -57,6 +57,7 @@ export const envSchema = z.object({
   EMBEDDING_API_KEY: z.string().optional().default(''),
   EMBEDDING_DIMENSIONS: z.coerce.number().default(384),
   OLLAMA_EMBED_MODEL: z.string().optional().default('nomic-embed-text'),
+  OLLAMA_TEMPERATURE: z.coerce.number().optional().default(0),
   RFP_LIBRARY_ROOT: z.string().optional().default(''),
   WEB_URL: z.string().default('http://localhost:5173'),
   XPEDIOO_ORG_ID: z.string().optional().default(''),

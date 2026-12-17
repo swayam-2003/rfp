@@ -24,6 +24,10 @@ import {
   type IngestUploadProgress,
 } from '@/lib/upload/ingest-chunk-upload'
 import { cn } from '@/lib/utils'
+import {
+  downloadDebugJson,
+  parseIngestDebugJson,
+} from '@/features/rfp-workspace/lib/ingest-debug-json'
 
 const idleProgress: IngestUploadProgress = {
   phase: 'idle',
@@ -239,8 +243,10 @@ export function RfpIngestPanel() {
     }
   }
 
-  const pct =
-    progress.bytesTotal > 0
+  const parsing = progress.phase === 'parsing'
+  const pct = parsing
+    ? null
+    : progress.bytesTotal > 0
       ? Math.min(100, Math.round((progress.bytesUploaded / progress.bytesTotal) * 100))
       : 0
 
@@ -299,24 +305,62 @@ export function RfpIngestPanel() {
               <Button type="button" variant="outline" onClick={cancelUpload}>
                 Cancel upload
               </Button>
-            ) : null}
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const input = document.createElement('input')
+                  input.type = 'file'
+                  input.accept = 'application/json,.json'
+                  input.onchange = async () => {
+                    const file = input.files?.[0]
+                    if (!file) return
+                    try {
+                      const parsed = parseIngestDebugJson(await file.text())
+                      setPreview(parsed)
+                      setTitle(
+                        parsed.card?.title?.trim() ||
+                          parsed.fileName.replace(/\.[^.]+$/, '') ||
+                          'Debug RFP',
+                      )
+                      toast.success(
+                        `Loaded ${parsed.requirements.length} questions from JSON`,
+                      )
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : 'Invalid debug JSON',
+                      )
+                    }
+                  }
+                  input.click()
+                }}
+              >
+                Load JSON
+              </Button>
+            )}
           </div>
           {uploading ? (
             <div className="mt-4 w-full max-w-md space-y-2">
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-primary transition-[width]"
-                  style={{ width: `${pct}%` }}
+                  className={
+                    parsing
+                      ? 'h-full w-full animate-pulse rounded-full bg-primary/70'
+                      : 'h-full rounded-full bg-primary transition-[width]'
+                  }
+                  style={parsing ? undefined : { width: `${pct}%` }}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                {progress.phase === 'parsing'
-                  ? 'Parsing requirements…'
+                {parsing
+                  ? 'Parsing requirements with AI… large PDFs can take several minutes. Leave this tab open.'
                   : progress.currentFileName
-                    ? `Uploading ${progress.currentFileName} · ${progress.filesDone + 1}/${progress.filesTotal} files`
-                    : 'Uploading…'}
-                {' · '}
-                {pct}%
+                    ? `Uploading ${progress.currentFileName} · ${progress.filesDone + 1}/${progress.filesTotal} files · ${pct}%`
+                    : `Uploading… · ${pct}%`}
               </p>
             </div>
           ) : status ? (
@@ -328,12 +372,31 @@ export function RfpIngestPanel() {
           <div className="space-y-3 rounded-md border border-border p-3">
             <p className="text-sm">
               <span className="font-medium">{preview.requirements.length}</span>{' '}
-              requirements from{' '}
+              technical requirements from{' '}
               <span className="font-medium">{preview.fileName}</span>
               {preview.card?.buyer ? (
                 <span className="text-muted-foreground"> · {preview.card.buyer}</span>
               ) : null}
             </p>
+            {preview.extraction &&
+            typeof preview.extraction === 'object' &&
+            'extraction_summary' in preview.extraction ? (
+              <p className="text-xs text-muted-foreground">
+                Structured extraction:{' '}
+                {String(
+                  (preview.extraction as { extraction_summary?: { valid_workspace_rows?: number } })
+                    .extraction_summary?.valid_workspace_rows ?? '—',
+                )}{' '}
+                workspace rows
+                {Array.isArray(
+                  (preview.extraction as { identified_domains?: string[] }).identified_domains,
+                ) &&
+                (preview.extraction as { identified_domains: string[] }).identified_domains
+                  .length > 0
+                  ? ` · ${(preview.extraction as { identified_domains: string[] }).identified_domains.slice(0, 4).join(', ')}`
+                  : null}
+              </p>
+            ) : null}
             <div>
               <label className="text-xs font-medium" htmlFor="rfp-title">
                 Title
@@ -366,6 +429,19 @@ export function RfpIngestPanel() {
                 onClick={() => void confirmCreate('draft')}
               >
                 Create, Assess & AI-draft answers
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  downloadDebugJson(
+                    `${(title || 'rfp').slice(0, 40)}-questions.json`,
+                    preview,
+                  )
+                }
+              >
+                Debug JSON
               </Button>
               <Button
                 type="button"

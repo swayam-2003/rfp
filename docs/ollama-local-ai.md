@@ -1,5 +1,7 @@
 # Local AI with Ollama (RFP Studio)
 
+**Switching OpenAI ↔ Ollama:** see [ai-providers/README.md](./ai-providers/README.md).
+
 Guide for **offline models** on Windows: chat, **RFP ingest / parsing**, and (manual) embeddings.  
 RFP Studio ships an **Ollama adapter** in the API — it is **not enabled until you set** `LLM_PROVIDER=ollama`.
 
@@ -10,10 +12,16 @@ RFP Studio ships an **Ollama adapter** in the API — it is **not enabled until 
 | Item | Path / value |
 |------|----------------|
 | Ollama app | `D:\AI\Ollama\App` |
-| Model files (`OLLAMA_MODELS`) | `D:\AI\Ollama\models` |
-| API (OpenAI-compatible) | `http://localhost:11434/v1` |
+| **Weights that `ollama list` sees** | `%USERPROFILE%\.ollama\models` (e.g. `C:\Users\swaya\.ollama\models`) |
+| OpenAI-compatible API | `http://localhost:11434/v1` |
+| Native API | `http://localhost:11434/api` |
 
-After changing `OLLAMA_MODELS`, open a **new** PowerShell window so the variable is picked up.
+If the User env var `OLLAMA_MODELS` points at an **empty** folder (for example a new `D:\AI\Ollama\models`), `ollama list` is blank even after a successful pull. Either **unset** `OLLAMA_MODELS` or set it to the folder that actually contains `blobs` + `manifests`.
+
+```powershell
+# Confirm where the GGUFs live (~18 GB after the four pulls)
+Get-ChildItem "$env:USERPROFILE\.ollama\models\manifests" -Recurse -File | Select-Object Name
+```
 
 ---
 
@@ -29,6 +37,20 @@ After changing `OLLAMA_MODELS`, open a **new** PowerShell window so the variable
 On a **Core i7-1355U / 32 GB RAM**, run **one large job at a time** during ingest.
 
 ---
+
+## Start Ollama (do this first)
+
+```powershell
+# Tray app, or:
+& "D:\AI\Ollama\App\ollama.exe" serve
+
+# New PowerShell:
+ollama --version
+ollama list
+# Expect: qwen2.5:14b-instruct-q4_K_M, qwen2.5:7b-instruct-q4_K_M, qwen2.5-coder:7b, nomic-embed-text
+```
+
+If the list is empty, the server is looking at the wrong models directory — see layout above.
 
 ## Day-to-day Ollama commands
 
@@ -78,6 +100,30 @@ RFP Studio’s API still defaults to `EMBEDDING_PROVIDER=fake`. Vector search wi
 
 ---
 
+## Run this repo (Windows)
+
+```powershell
+# 1) Ollama
+& "D:\AI\Ollama\App\ollama.exe" serve
+# new terminal:
+ollama list
+
+# 2) Database
+cd D:\rfp\rfp
+docker compose up -d postgres redis
+
+# 3) API  (apps/api/.env already has LLM_PROVIDER=ollama)
+pnpm install
+pnpm dev:api
+
+# 4) Web
+pnpm dev:web
+```
+
+Open http://localhost:5173 — upload any RFP (not only ITSM). Ingest reads the **full PDF**, ranks **technical/functional** slices (any domain), and drops commercial/eligibility.
+
+---
+
 ## Plug RFP Studio into Ollama (when you are ready)
 
 **1.** Ensure Ollama is running (tray app or `ollama serve`).
@@ -94,7 +140,10 @@ OLLAMA_API_KEY=ollama
 OLLAMA_PARSE_MODEL=qwen2.5:14b-instruct-q4_K_M
 OLLAMA_ASSISTANT_MODEL=qwen2.5:7b-instruct-q4_K_M
 OLLAMA_DEFAULT_MODEL=qwen2.5:7b-instruct-q4_K_M
+OLLAMA_EMBED_MODEL=nomic-embed-text
 ```
+
+When `LLM_PROVIDER=ollama`, ingest uses **14B** for extraction, **nomic-embed-text** to rank technical chunks, and **ignores personal cloud API keys** so the local models actually run.
 
 **3.** Restart the API:
 
@@ -127,7 +176,7 @@ Until `LLM_PROVIDER=ollama`, the studio keeps using OpenAI / OpenRouter / fake p
 | Qualify → Assess | **14B** | Fit score + factors |
 | Answer → Draft with AI | **14B** or **7B** | 14B if answers must track compliance wording |
 | Ask XpediOo | **7B** | Keep replies short; API caps tokens for assistant |
-| Knowledge retrieval | **nomic-embed-text** | Not auto-wired yet |
+| Rank technical slices of a long PDF | **nomic-embed-text** | In-memory; pgvector still uses fake 384-d embeddings unless you migrate |
 
 Spreadsheet/matrix **rules run first** in code; AI is fallback and chunk extract — good 14B quality matters most on bad sheets.
 
@@ -137,9 +186,11 @@ Spreadsheet/matrix **rules run first** in code; AI is fallback and chunk extract
 
 | Problem | What to try |
 |---------|-------------|
-| `ollama` not found | New shell; or `D:\AI\Ollama\App\ollama.exe` |
-| API connection refused | Start Ollama from the tray |
-| Very slow ingest | Normal on CPU; use 14B only for ingest; 7B for chat |
+| `ollama` not found | New shell; or `& "D:\AI\Ollama\App\ollama.exe"` |
+| `ollama list` empty | `OLLAMA_MODELS` points at an empty dir; use `%USERPROFILE%\.ollama\models` |
+| API connection refused | `ollama serve` or start the tray app |
+| `Warning: TT: undefined function: 32` | Harmless pdf.js TrueType noise; ingest mutes it |
+| Very slow ingest | Normal on CPU 14B; one job at a time |
 | Out of memory | Do not run 14B + another big model; `OLLAMA_NUM_PARALLEL=1` |
 | Wrong model name | `ollama list` — names must match `.env` exactly |
 

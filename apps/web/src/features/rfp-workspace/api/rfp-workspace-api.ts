@@ -37,6 +37,7 @@ export type IngestParseResult = {
     compliance?: string
   }>
   previewRows?: string[]
+  extraction?: Record<string, unknown>
 }
 
 export async function parseIngestFile(file: File, token: string | null) {

@@ -6,6 +6,11 @@ import {
 import { Prisma } from '@prisma/client';
 import { SecretsCryptoService } from '../../infra/crypto/secrets-crypto.service';
 import { PrismaService } from '../../database/prisma.service';
+import { AppConfigService } from '../../config/app-config.service';
+import {
+  userFallbackLlm,
+  userOverridesOrgLlm,
+} from '../ai/llm-router.resolve';
 import {
   UserAiPreferences,
   UserAiPublicConfig,
@@ -24,22 +29,31 @@ export class UserAiService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: SecretsCryptoService,
+    private readonly config: AppConfigService,
   ) {}
 
   async getPublicConfig(userId: string): Promise<UserAiPublicConfig> {
     const prefs = await this.readAiPrefs(userId);
-    if (!prefs?.apiKeyCiphertext && prefs?.provider !== 'fake') {
-      return {
-        provider: prefs?.provider ?? 'fake',
-        model: prefs?.model,
-        keyHint: prefs?.keyHint,
-        configured: false,
-      };
-    }
-    return {
+    const serverLlmProvider = this.config.ai.llmProvider;
+    const creds = await this.getCredentials(userId);
+    const personalKeyActive =
+      serverLlmProvider === 'ollama'
+        ? false
+        : serverLlmProvider !== 'fake'
+          ? userOverridesOrgLlm(serverLlmProvider, creds)
+          : userFallbackLlm(creds);
+    const base = {
       provider: prefs?.provider ?? 'fake',
       model: prefs?.model,
       keyHint: prefs?.keyHint,
+      serverLlmProvider,
+      personalKeyActive,
+    };
+    if (!prefs?.apiKeyCiphertext && prefs?.provider !== 'fake') {
+      return { ...base, configured: false };
+    }
+    return {
+      ...base,
       configured: Boolean(prefs?.apiKeyCiphertext) || prefs?.provider === 'fake',
     };
   }
@@ -85,7 +99,18 @@ export class UserAiService {
       nextAi.keyHint = key.slice(-4);
     }
 
-    if (input.provider !== 'fake' && !nextAi.apiKeyCiphertext) {
+    const server = this.config.ai.llmProvider;
+    if (input.provider === 'ollama' && server !== 'ollama') {
+      throw new BadRequestException(
+        'Ollama is enabled only when apps/api/.env sets LLM_PROVIDER=ollama',
+      );
+    }
+    if (server !== 'fake' && input.provider !== 'fake' && input.provider !== server) {
+      throw new BadRequestException(
+        `Server uses LLM_PROVIDER=${server}; personal key must use the same provider or stay on demo`,
+      );
+    }
+    if (input.provider !== 'fake' && input.provider !== 'ollama' && !nextAi.apiKeyCiphertext) {
       throw new BadRequestException('API key is required for this provider');
     }
 

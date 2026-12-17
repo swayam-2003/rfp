@@ -136,7 +136,7 @@ Register the redirect URI in Google Cloud Console.
 ### AI (optional but recommended for drafting / assess)
 
 In `apps/api/.env`, set e.g. `LLM_PROVIDER=openai` and `OPENAI_API_KEY=...`, or Anthropic / OpenRouter / Gemini per `.env.example`.  
-For **local Ollama**, see [docs/ollama-local-ai.md](docs/ollama-local-ai.md) and set `LLM_PROVIDER=ollama` (adapter is included, off by default).  
+For **local Ollama** (14B parse + 7B chat + nomic embeddings): start `ollama serve`, confirm `ollama list`, then in `apps/api/.env` set `LLM_PROVIDER=ollama`. Full commands: [docs/ollama-local-ai.md](docs/ollama-local-ai.md).  
 Users can also store per-user keys via **Settings → AI & models** when encryption is configured (`APP_ENCRYPTION_KEY`).
 
 ### Object storage

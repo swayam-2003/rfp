@@ -9,11 +9,21 @@ import { fileURLToPath } from 'node:url'
 const apiRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const nestCli = path.join(apiRoot, 'node_modules', '@nestjs', 'cli', 'bin', 'nest.js')
 const mainJs = path.join(apiRoot, 'dist', 'src', 'main.js')
+const expressPkg = path.join(apiRoot, 'node_modules', 'express', 'package.json')
+
+function ensureDeps() {
+  if (fs.existsSync(expressPkg)) return
+  console.error(
+    '[dev-watch] Missing express. From repo root run: pnpm install',
+  )
+  process.exit(1)
+}
 
 let apiChild = null
 let restartTimer = null
 
 function startApi() {
+  ensureDeps()
   if (apiChild) {
     apiChild.kill('SIGTERM')
     apiChild = null

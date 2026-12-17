@@ -10,6 +10,10 @@ import { OpenRouterLlmProvider } from './adapters/openrouter-llm.provider';
 import { OllamaLlmProvider } from './adapters/ollama-llm.provider';
 import { LlmProvider } from './ports/llm.provider';
 import type { AiProviderId } from '../users/user-ai.types';
+import {
+  userFallbackLlm,
+  userOverridesOrgLlm,
+} from './llm-router.resolve';
 
 @Injectable()
 export class LlmRouterService {
@@ -32,6 +36,7 @@ export class LlmRouterService {
       defaultModel: ai.ollamaDefaultModel,
       parseModel: ai.ollamaParseModel,
       assistantModel: ai.ollamaAssistantModel,
+      temperature: ai.ollamaTemperature ?? 0,
     };
   }
 
@@ -101,15 +106,39 @@ export class LlmRouterService {
     return this.fake;
   }
 
+  orgLlmProvider(): AiProviderId {
+    return this.config.ai.llmProvider;
+  }
+
   async forUser(userId?: string): Promise<LlmProvider> {
+    const orgProvider = this.orgLlmProvider();
+    if (orgProvider === 'ollama') {
+      return this.ollama.withConfig(this.ollamaConfig());
+    }
+    const orgLlm = this.orgDefaultProvider();
+    if (userId && orgProvider !== 'fake' && orgLlm !== this.fake) {
+      const creds = await this.userAi.getCredentials(userId);
+      if (userOverridesOrgLlm(orgProvider, creds)) {
+        return this.sessionForCreds(creds);
+      }
+      return orgLlm;
+    }
     if (userId) {
       const creds = await this.userAi.getCredentials(userId);
-      if (creds.provider !== 'fake' && creds.apiKey) {
-        const model = creds.model ?? this.defaultModelFor(creds.provider);
-        return this.providerSession(creds.provider, creds.apiKey, model);
+      if (userFallbackLlm(creds)) {
+        return this.sessionForCreds(creds);
       }
     }
-    return this.orgDefaultProvider();
+    return orgLlm;
+  }
+
+  private sessionForCreds(creds: {
+    provider: AiProviderId;
+    apiKey?: string;
+    model?: string;
+  }): LlmProvider {
+    const model = creds.model ?? this.defaultModelFor(creds.provider);
+    return this.providerSession(creds.provider, creds.apiKey!, model);
   }
 
   async testConnection(

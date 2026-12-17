@@ -11,6 +11,7 @@ import { OutcomeEmailsPanel } from '@/features/rfp-workspace/components/OutcomeE
 import { QualifyPanel } from '@/features/rfp-workspace/components/QualifyPanel'
 import { ReviewSignoffPanel } from '@/features/rfp-workspace/components/ReviewSignoffPanel'
 import { CircleHelp } from 'lucide-react'
+import { downloadDebugJson } from '@/features/rfp-workspace/lib/ingest-debug-json'
 import { helpArticleForWorkspaceStep } from '@/content/help'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/context/auth-context'
@@ -141,6 +142,19 @@ export function RfpWorkspacePage() {
                 </Button>
                 <Button type="button" size="sm" variant="outline" asChild>
                   <Link to="/">Pipeline</Link>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    downloadDebugJson(`rfp-${id}-questions.json`, {
+                      rfp,
+                      requirements,
+                    })
+                  }
+                >
+                  Debug JSON
                 </Button>
                 {stepGuide ? (
                   <Button

@@ -18,6 +18,10 @@ import {
   parseExcelBuffer,
 } from './spreadsheet.parser';
 import { normalizeRfpCardRecord } from './normalize-rfp-card.util';
+import { filterToTechnicalBidRequirements } from './technical-requirement-filter.util';
+import type { ExtractionBundle } from './extract/document-unit';
+import { ExtractionEngineService } from './extract/extraction-engine.service';
+import { runIngestExtractionEngine } from './extract/ingest-extraction-bridge.util';
 
 type ParsedReq = {
   ref: string;
@@ -51,6 +55,7 @@ export type IngestParseResponse = {
     sheet?: string;
   }>;
   previewRows: string[];
+  extraction?: ExtractionBundle;
 };
 
 @Injectable()
@@ -58,6 +63,7 @@ export class RfpIngestService {
   constructor(
     private readonly workspace: RfpWorkspaceService,
     private readonly aiCompletion: RfpAiCompletionService,
+    private readonly extractionEngine: ExtractionEngineService,
   ) {}
 
   async parseFileBuffer(
@@ -159,6 +165,30 @@ export class RfpIngestService {
       dataRowEstimate > 80 &&
       excelReqs.length * 5 < dataRowEstimate;
 
+    if (user) {
+      const engine = await runIngestExtractionEngine(
+        this.extractionEngine,
+        user,
+        name,
+        file.buffer,
+        file.mimetype,
+        5,
+      );
+      if (
+        engine &&
+        engine.requirements.length >= 5 &&
+        !looksLumpedRequirements(engine.requirements)
+      ) {
+        return this.excelParseResult(
+          name,
+          card,
+          libraryPairs,
+          engine.requirements,
+          engine.bundle,
+        );
+      }
+    }
+
     if (user && (excelReqs.length < 8 || sparseMatrix)) {
       const asText = excelReqs
         .slice(0, 250)
@@ -250,6 +280,7 @@ export class RfpIngestService {
       row?: number;
       sheet?: string;
     }>,
+    extraction?: ExtractionBundle,
   ) {
     const rows = requirements.map((r, index) => ({
       ref: r.ref ?? '',
@@ -279,6 +310,7 @@ export class RfpIngestService {
       libraryPairs: library,
       requirements: rows,
       previewRows: rows.slice(0, 4).map((r) => r.text),
+      extraction,
     };
   }
 
@@ -308,8 +340,36 @@ export class RfpIngestService {
       section: string;
     }> = [];
 
+    let extraction: ExtractionBundle | undefined;
     if (user && text.length > 200) {
-      try {
+      const engine = await runIngestExtractionEngine(
+        this.extractionEngine,
+        user,
+        name,
+        file.buffer,
+        file.mimetype,
+        3,
+      );
+      if (
+        engine &&
+        engine.requirements.length >= 3 &&
+        !looksLumpedRequirements(engine.requirements)
+      ) {
+        extraction = engine.bundle;
+        requirements = engine.requirements.map((row, index) => ({
+          ref: row.ref ?? '',
+          section: row.section ?? '',
+          text: row.text,
+          mandatory: Boolean(row.mandatory),
+          answer: String(row.answer ?? ''),
+          compliance: String(row.compliance ?? ''),
+          row: row.row ?? index + 1,
+          sheet: row.sheet ?? 'extract',
+        }));
+      }
+
+      if (!extraction) {
+        try {
         const extracted =
           await this.aiCompletion.extractUploadedDocumentClassic(
             user,
@@ -319,13 +379,11 @@ export class RfpIngestService {
         card = extracted.card;
         libraryPairs = extracted.libraryPairs;
         const aiReqs = dedupeRequirements(
-          expandOversizedRequirements(extracted.requirements),
+          filterToTechnicalBidRequirements(
+            expandOversizedRequirements(extracted.requirements),
+          ),
         );
-        if (
-          aiReqs.length &&
-          !looksLumpedRequirements(aiReqs) &&
-          aiReqs.length >= requirements.length
-        ) {
+        if (aiReqs.length > 0 && !looksLumpedRequirements(aiReqs)) {
           requirements = aiReqs.map((row, index) => ({
             ref: row.ref,
             section: row.section,
@@ -351,8 +409,24 @@ export class RfpIngestService {
             }));
           }
         }
+        } catch {
+          // keep heuristic results
+        }
+      }
+    }
+
+    if (user && text.length > 200 && !Object.keys(card).some((k) => String(card[k] ?? '').trim())) {
+      try {
+        const verticalNames = await this.aiCompletion.listVerticalNames(
+          user.organizationId,
+        );
+        const aiCard = await this.aiCompletion.extractCardFromText(user, text);
+        card = normalizeRfpCardRecord(
+          { ...card, ...(aiCard as Record<string, string>) },
+          verticalNames,
+        );
       } catch {
-        // keep heuristic results
+        // card optional
       }
     }
 
@@ -365,6 +439,7 @@ export class RfpIngestService {
       libraryPairs,
       requirements,
       previewRows: requirements.slice(0, 4).map((r) => r.text),
+      extraction,
     };
   }
 

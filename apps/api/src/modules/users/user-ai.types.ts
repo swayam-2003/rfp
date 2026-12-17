@@ -18,6 +18,9 @@ export type UserAiPublicConfig = {
   model?: string;
   keyHint?: string;
   configured: boolean;
+  /** From apps/api/.env LLM_PROVIDER — wins over mismatched personal keys. */
+  serverLlmProvider: AiProviderId;
+  personalKeyActive: boolean;
 };
 
 export type UserPreferences = {

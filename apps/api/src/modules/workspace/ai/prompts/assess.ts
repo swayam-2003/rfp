@@ -46,4 +46,7 @@ REQUIREMENTS (${input.reqsTotal} total, first ${input.sampleCount}):
 ${input.requirementsSample}`;
 }
 
-export const ASSESS_SYSTEM = '';
+export const ASSESS_SYSTEM = `You are a bid/no-bid analyst. Return JSON only.
+{"score":0,"recommendation":"Go|Go with partner|No-Go","summary":"","factors":[{"name":"","score":0,"note":""}],"risks":[""]}
+score 0-100. factors: Requirement fit, Eligibility, Effort & deadline, Deal value, Win probability (each 0-10).
+Be honest. Do not invent buyer facts. Keep notes to one line.`;

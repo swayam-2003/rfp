@@ -1,6 +1,13 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ZodTypeAny, z } from 'zod';
+import { parseLlmJson } from '../parse-llm-json';
 import { LlmJsonRequest, LlmJsonResult, LlmProvider } from '../ports/llm.provider';
+import {
+  listOllamaModelNames,
+  ollamaChatJson,
+  ollamaNativeBase,
+  pickInstalledOllamaModel,
+} from './ollama-native';
 
 export type OllamaLlmConfig = {
   baseUrl: string;
@@ -8,17 +15,8 @@ export type OllamaLlmConfig = {
   defaultModel: string;
   parseModel: string;
   assistantModel: string;
+  temperature: number;
 };
-
-function parseJsonPayload(raw: string): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenced?.[1]) return JSON.parse(fenced[1].trim());
-    throw new Error('Model did not return valid JSON');
-  }
-}
 
 function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
   if (purpose === 'xpedioo-assistant') return config.assistantModel;
@@ -36,6 +34,13 @@ function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
 function maxTokensForPurpose(purpose: string): number {
   if (purpose === 'xpedioo-assistant') return 550;
   if (purpose === 'health-check') return 128;
+  if (
+    purpose.includes('extract-reqs') ||
+    purpose.includes('extract-rfp') ||
+    purpose.includes('assess')
+  ) {
+    return 4096;
+  }
   return 2048;
 }
 
@@ -50,43 +55,62 @@ class OllamaSession extends LlmProvider {
   async generateJson<T extends ZodTypeAny>(
     req: LlmJsonRequest<T>,
   ): Promise<LlmJsonResult<z.infer<T>>> {
-    const model =
+    const native = ollamaNativeBase(this.config.baseUrl);
+    const wanted =
       this.modelOverride ?? modelForPurpose(this.config, req.purpose);
-    const url = `${this.config.baseUrl.replace(/\/$/, '')}/chat/completions`;
-    const body = {
-      model,
-      max_tokens: maxTokensForPurpose(req.purpose),
-      temperature: 0.2,
-      response_format: { type: 'json_object' as const },
-      messages: [
-        {
-          role: 'system',
-          content: `${req.system}\nRespond with valid JSON only, no markdown fences.`,
-        },
-        { role: 'user', content: req.user },
-      ],
-    };
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${this.config.apiKey}`,
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const text = await res.text();
+    const installed = await listOllamaModelNames(native);
+    if (!installed.length) {
       throw new ServiceUnavailableException(
-        `Ollama API error (${res.status}): ${text.slice(0, 300)}`,
+        'Ollama is running but has no models. In PowerShell: ollama list — if empty, OLLAMA_MODELS points at the wrong folder (use %USERPROFILE%\\.ollama\\models).',
       );
     }
-    const payload = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const raw =
-      payload.choices?.[0]?.message?.content?.trim() ??
-      '{"text":"No response from model"}';
-    return { data: req.schema.parse(parseJsonPayload(raw)) };
+    const model = pickInstalledOllamaModel(wanted, installed);
+    if (installed.length && !installed.includes(wanted) && model !== wanted) {
+      console.warn(`[ollama] ${wanted} missing; using ${model}`);
+    }
+    const raw = await this.chat(native, model, req, installed);
+    let parsed: unknown = parseLlmJson(raw);
+    if (Array.isArray(parsed)) parsed = { requirements: parsed };
+    return { data: req.schema.parse(parsed) };
+  }
+
+  private async chat(
+    native: string,
+    model: string,
+    req: LlmJsonRequest<ZodTypeAny>,
+    installed: string[],
+  ): Promise<string> {
+    try {
+      return await ollamaChatJson({
+        nativeBase: native,
+        model,
+        system: `${req.system}\nRespond with valid JSON only.`,
+        user: req.user,
+        numPredict: maxTokensForPurpose(req.purpose),
+        temperature: this.config.temperature,
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      const fallback = pickInstalledOllamaModel(
+        this.config.defaultModel,
+        installed.filter((n) => n !== model),
+      );
+      if (msg.includes('OLLAMA_404') && fallback && fallback !== model) {
+        return ollamaChatJson({
+          nativeBase: native,
+          model: fallback,
+          system: `${req.system}\nRespond with valid JSON only.`,
+          user: req.user,
+          numPredict: maxTokensForPurpose(req.purpose),
+          temperature: this.config.temperature,
+        });
+      }
+      throw new ServiceUnavailableException(
+        msg.startsWith('OLLAMA_')
+          ? `Ollama ${msg.replace('OLLAMA_', '')}`
+          : `Ollama failed: ${msg.slice(0, 280)}`,
+      );
+    }
   }
 }
 

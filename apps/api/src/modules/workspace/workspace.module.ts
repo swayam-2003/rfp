@@ -25,6 +25,7 @@ import { PrismaDocumentRecordRepository } from './document-store/prisma-document
 import { ComplianceExportController } from './export/compliance-export.controller';
 import { ComplianceExportService } from './export/compliance-export.service';
 import { RfpIngestController } from './ingest/rfp-ingest.controller';
+import { ExtractionEngineService } from './ingest/extract/extraction-engine.service';
 import { RfpIngestService } from './ingest/rfp-ingest.service';
 import { IngestUploadController } from './ingest/upload/ingest-upload.controller';
 import { IngestUploadSessionRepository } from './ingest/upload/ingest-upload-session.repository';
@@ -79,6 +80,7 @@ import { StudioMemberService } from '../studio-iam/studio-member.service';
     RfpProgressService,
     KnowledgeCaptureService,
     RfpIngestService,
+    ExtractionEngineService,
     IngestUploadService,
     {
       provide: IngestUploadSessionRepository,

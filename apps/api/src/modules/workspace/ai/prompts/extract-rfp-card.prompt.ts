@@ -19,13 +19,22 @@ Return ONLY JSON:
 "eligibility":[{"criterion":"","evidence":"document that proves it"}],
 "checklist":["format and submission instructions the bidder must follow, e.g. page limits, annexure formats, signed and stamped pages, separate technical and commercial bids, DSC"]}
 
-RFP TEXT:
+RFP TEXT (head + tail of the full file):
 ${rfpHead}`;
 }
 
-export const EXTRACT_CARD_SYSTEM = `Extract the RFP qualification card from procurement text (any sector: government SOC, PSU, enterprise IT).
-Return valid JSON only. Use "" for unknown fields.
-Dates: always output YYYY-MM-DD. Source files often use DD-MM-YYYY or DD/MM/YYYY — convert correctly (day-first for India).
-Pick "vertical" from the allowed list when scope clearly fits (e.g. banking → BFSI, ministry/department → Government or PSU).
-Identify buyer organisation, official tender/RFP number, submission deadlines (dueDate = final bid submission), pre-bid query deadline, issue/publish date.
-For government tenders, buyer is the department/ministry; title is the work order scope line, not the file name.`;
+export const EXTRACT_CARD_SYSTEM = `Extract the RFP qualification card from any procurement text (government, PSU, BFSI, enterprise, healthcare, manufacturing, telecom, education).
+Return valid JSON only. Use "" for unknown fields — never invent amounts or tender numbers.
+
+Dates: YYYY-MM-DD. Convert DD-MM-YYYY / DD/MM/YYYY as day-first (India).
+dueDate = last date/time of bid submission (not pre-bid). preBidDate = pre-bid meeting or query deadline.
+issueDate = NIT / publish / GeM floating date.
+
+value = estimated cost / tender value / contract value as printed (keep ₹ / Rs / lakh / crore).
+emd = earnest money / bid security amount or "Nil / exempt" if stated.
+tenderNo = NIT / GeM bid / tender ID exactly.
+buyer = issuing organisation, not the file name.
+title = official work title from the NIT/cover, not the filename.
+vertical: pick from the allowed list when the scope fits (bank → BFSI, ministry → Government, listed PSU → PSU, etc.).
+
+A FACT LINES block may be appended — prefer those lines for value, emd, tenderNo, dates.`;

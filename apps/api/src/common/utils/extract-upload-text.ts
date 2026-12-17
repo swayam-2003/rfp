@@ -1,7 +1,7 @@
 import mammoth from 'mammoth';
-import pdfParse from 'pdf-parse';
+import { extractPdfText } from './pdf-extract.util';
 
-const MAX_CHARS = 24_000;
+const MAX_CHARS = 2_000_000;
 
 export async function extractUploadText(
   file: Express.Multer.File,
@@ -11,8 +11,7 @@ export async function extractUploadText(
 
   try {
     if (mime.includes('pdf') || name.endsWith('.pdf')) {
-      const parsed = await pdfParse(file.buffer);
-      return truncate(parsed.text ?? '');
+      return truncate(await extractPdfText(file.buffer));
     }
     if (
       mime.includes('word') ||
@@ -39,7 +38,7 @@ export async function extractUploadText(
 }
 
 function truncate(text: string): string {
-  const trimmed = text.replace(/\s+/g, ' ').trim();
+  const trimmed = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return trimmed.length > MAX_CHARS ? trimmed.slice(0, MAX_CHARS) : trimmed;
 }
 

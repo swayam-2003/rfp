@@ -15,9 +15,8 @@ class OpenAiSession extends LlmProvider {
   ): Promise<LlmJsonResult<z.infer<T>>> {
     const body = {
       model: this.model,
-      max_completion_tokens:
-        req.purpose === 'xpedioo-assistant' ? 550 : 2048,
-      temperature: 0.2,
+      max_completion_tokens: maxCompletionTokens(req.purpose),
+      temperature: req.purpose.includes('extract') ? 0 : 0.2,
       response_format: { type: 'json_object' as const },
       messages: [
         {
@@ -34,6 +33,9 @@ class OpenAiSession extends LlmProvider {
         authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(
+        req.purpose === 'health-check' ? 30_000 : 180_000,
+      ),
     });
     if (!res.ok) {
       const text = await res.text();
@@ -50,6 +52,20 @@ class OpenAiSession extends LlmProvider {
     const json = parseJsonPayload(raw);
     return { data: req.schema.parse(json) };
   }
+}
+
+function maxCompletionTokens(purpose: string): number {
+  if (purpose === 'xpedioo-assistant') return 550;
+  if (purpose === 'health-check') return 128;
+  if (
+    purpose.includes('extract-reqs') ||
+    purpose.includes('extract-rfp') ||
+    purpose.includes('ingest') ||
+    purpose.includes('assess')
+  ) {
+    return 4096;
+  }
+  return 2048;
 }
 
 function parseJsonPayload(raw: string): unknown {

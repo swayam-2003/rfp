@@ -47,12 +47,31 @@ import {
   tokeniseRequirementQuery,
   type KnowledgeCitation,
 } from './knowledge-retrieval.util';
+import { AppConfigService } from '../../../config/app-config.service';
+import { OllamaEmbeddingProvider } from '../../ai/adapters/ollama-embedding.provider';
+import { unwrapRequirementRows } from '../../ai/parse-llm-json';
 import { normalizeRfpCardRecord } from '../ingest/normalize-rfp-card.util';
+import {
+  collectTenderFactSnippets,
+  heuristicTenderFacts,
+  mergeCardFacts,
+} from '../ingest/tender-facts.util';
+import {
+  COMMERCIAL_EMBED_QUERY,
+  TECHNICAL_EMBED_QUERY,
+  cosine,
+  keepTechnicalChunk,
+  looksTechnicalRequirementChunk,
+} from '../ingest/technical-chunk-rank.util';
+import {
+  filterToTechnicalBidRequirements,
+  normalizeIngestRequirementType,
+} from '../ingest/technical-requirement-filter.util';
 
 export type { KnowledgeCitation };
 
-const CHUNK_SIZE = 10_000;
-const CHUNK_OVERLAP = 900;
+const CHUNK_SIZE = 6_000;
+const CHUNK_OVERLAP = 500;
 
 function chunkDocumentText(text: string): string[] {
   if (!text) return [];
@@ -116,6 +135,8 @@ export class RfpAiCompletionService {
   constructor(
     private readonly ai: AiService,
     private readonly documents: DocumentRecordRepository,
+    private readonly config: AppConfigService,
+    private readonly ollamaEmbed: OllamaEmbeddingProvider,
   ) {}
 
   private async loadFacts(organizationId: string): Promise<Fact[]> {
@@ -313,7 +334,9 @@ export class RfpAiCompletionService {
       user,
       documentText,
     );
-    requirements = expandOversizedRequirements(requirements);
+    requirements = filterToTechnicalBidRequirements(
+      expandOversizedRequirements(requirements),
+    );
     requirements = dedupeRequirements(requirements);
 
     const libraryPairs = requirements
@@ -346,7 +369,7 @@ export class RfpAiCompletionService {
         ref: r.ref ?? '',
         section: r.section ?? '',
         text: r.text,
-        type: String((r as { type?: string }).type ?? ''),
+        type: normalizeIngestRequirementType((r as { type?: string }).type),
         mandatory: Boolean(r.mandatory),
         answer: r.answer ?? '',
         compliance: r.compliance ?? '',
@@ -359,10 +382,13 @@ export class RfpAiCompletionService {
     user: AuthUser,
     documentText: string,
   ): Promise<Record<string, unknown>> {
+    const facts = collectTenderFactSnippets(documentText);
+    const heuristic = heuristicTenderFacts(documentText);
     const head =
-      documentText.slice(0, 14_000) +
-      (documentText.length > 20_000
-        ? `\n…\n${documentText.slice(-4_000)}`
+      documentText.slice(0, 16_000) +
+      (facts ? `\n\nFACT LINES (prefer for value/emd/tenderNo/dates):\n${facts}\n` : '') +
+      (documentText.length > 22_000
+        ? `\n…\n${documentText.slice(-5_000)}`
         : '');
     const cardSchema = z
       .object({
@@ -397,19 +423,86 @@ export class RfpAiCompletionService {
       for (const [k, v] of Object.entries(raw)) {
         asStrings[k] = v == null ? '' : String(v);
       }
-      return normalizeRfpCardRecord(asStrings, verticalNames);
+      return normalizeRfpCardRecord(
+        mergeCardFacts(asStrings, heuristic),
+        verticalNames,
+      );
     } catch {
       const firstLine =
         documentText
           .split(/\n+/)
           .map((l) => l.trim())
           .find((l) => l.length > 3) ?? 'Untitled';
-      return { title: firstLine.slice(0, 200) };
+      return normalizeRfpCardRecord(
+        mergeCardFacts({ title: firstLine.slice(0, 200) }, heuristic),
+        verticalNames,
+      );
     }
   }
 
   async extractRequirementsChunked(user: AuthUser, documentText: string) {
-    const chunks = chunkDocumentText(documentText);
+    const allChunks = chunkDocumentText(documentText);
+    const chunks = await this.selectTechnicalChunks(allChunks);
+    const all: Array<{
+      ref: string;
+      section: string;
+      text: string;
+      type: string;
+      mandatory: boolean;
+      answer: string;
+      compliance: string;
+    }> = [];
+    const concurrency = this.config.ai.llmProvider === 'ollama' ? 1 : 3;
+    for (let i = 0; i < chunks.length; i += concurrency) {
+      const batch = chunks.slice(i, i + concurrency);
+      const part = await Promise.all(
+        batch.map((chunk, batchIdx) =>
+          this.extractOneReqChunk(
+            user,
+            chunk,
+            i + batchIdx,
+            chunks.length,
+          ),
+        ),
+      );
+      part.flat().forEach((row) => all.push(row));
+    }
+    return filterToTechnicalBidRequirements(all);
+  }
+
+  private async selectTechnicalChunks(chunks: string[]): Promise<string[]> {
+    if (chunks.length <= 2) return chunks;
+    const cap = 36;
+    try {
+      const packed = [TECHNICAL_EMBED_QUERY, COMMERCIAL_EMBED_QUERY, ...chunks];
+      const [tech, comm, ...vecs] = await this.ollamaEmbed.embed(packed);
+      const ranked = chunks
+        .map((c, i) => ({
+          c,
+          score: cosine(vecs[i], tech) - cosine(vecs[i], comm),
+          keep: keepTechnicalChunk(
+            c,
+            cosine(vecs[i], tech),
+            cosine(vecs[i], comm),
+          ),
+        }))
+        .filter((row) => row.keep)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, cap)
+        .map((row) => row.c);
+      return ranked.length ? ranked : chunks.filter(looksTechnicalRequirementChunk);
+    } catch {
+      const keyword = chunks.filter(looksTechnicalRequirementChunk);
+      return keyword.length ? keyword.slice(0, cap) : chunks.slice(0, cap);
+    }
+  }
+
+  private async extractOneReqChunk(
+    user: AuthUser,
+    chunk: string,
+    partIndex: number,
+    total: number,
+  ) {
     const reqItemSchema = z.object({
       ref: z.string().optional().default(''),
       section: z.string().optional().default(''),
@@ -417,42 +510,38 @@ export class RfpAiCompletionService {
       type: z.string().optional(),
       mandatory: z.boolean().optional().default(false),
     });
-    const arraySchema = z.array(reqItemSchema);
-    const all: Array<z.infer<typeof reqItemSchema>> = [];
-    const concurrency = 3;
-    for (let i = 0; i < chunks.length; i += concurrency) {
-      const batch = chunks.slice(i, i + concurrency);
-      const part = await Promise.all(
-        batch.map(async (chunk, batchIdx) => {
-          const partIndex = i + batchIdx;
-          try {
-            const rows = await this.ai.generateJson({
-              system: REQS_FROM_TEXT_SYSTEM,
-              user: buildReqsFromTextPrompt(chunk, partIndex, chunks.length),
-              schema: arraySchema,
-              purpose: 'extract-reqs-chunk',
-              organizationId: user.organizationId,
-              userId: user.userId,
-            });
-            return rows.filter(
-              (x) => String(x.text ?? '').trim().length >= 8,
-            );
-          } catch {
-            return [];
-          }
-        }),
-      );
-      part.flat().forEach((row) => all.push(row));
+    const schema = z
+      .object({
+        requirements: z.array(reqItemSchema).optional(),
+        items: z.array(reqItemSchema).optional(),
+      })
+      .passthrough();
+    try {
+      const data = await this.ai.generateJson({
+        system: REQS_FROM_TEXT_SYSTEM,
+        user: buildReqsFromTextPrompt(chunk, partIndex, total),
+        schema,
+        purpose: 'extract-reqs-chunk',
+        organizationId: user.organizationId,
+        userId: user.userId,
+      });
+      return unwrapRequirementRows(data)
+        .map((row) => reqItemSchema.safeParse(row))
+        .filter((r) => r.success)
+        .map((r) => r.data)
+        .filter((x) => String(x.text ?? '').trim().length >= 8)
+        .map((r) => ({
+          ref: r.ref ?? '',
+          section: r.section ?? '',
+          text: r.text.trim(),
+          type: normalizeIngestRequirementType(r.type),
+          mandatory: Boolean(r.mandatory),
+          answer: '',
+          compliance: '',
+        }));
+    } catch {
+      return [];
     }
-    return all.map((r) => ({
-      ref: r.ref ?? '',
-      section: r.section ?? '',
-      text: r.text.trim(),
-      type: r.type ? String(r.type).trim() : '',
-      mandatory: Boolean(r.mandatory),
-      answer: '',
-      compliance: '',
-    }));
   }
 
   async extractRfpDocument(

@@ -328,7 +328,7 @@ export function RfpIngestPanel() {
           <div className="space-y-3 rounded-md border border-border p-3">
             <p className="text-sm">
               <span className="font-medium">{preview.requirements.length}</span>{' '}
-              requirements from{' '}
+              technical requirements from{' '}
               <span className="font-medium">{preview.fileName}</span>
               {preview.card?.buyer ? (
                 <span className="text-muted-foreground"> · {preview.card.buyer}</span>

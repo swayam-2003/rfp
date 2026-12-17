@@ -18,6 +18,7 @@ import {
   parseExcelBuffer,
 } from './spreadsheet.parser';
 import { normalizeRfpCardRecord } from './normalize-rfp-card.util';
+import { filterToTechnicalBidRequirements } from './technical-requirement-filter.util';
 
 type ParsedReq = {
   ref: string;
@@ -319,13 +320,11 @@ export class RfpIngestService {
         card = extracted.card;
         libraryPairs = extracted.libraryPairs;
         const aiReqs = dedupeRequirements(
-          expandOversizedRequirements(extracted.requirements),
+          filterToTechnicalBidRequirements(
+            expandOversizedRequirements(extracted.requirements),
+          ),
         );
-        if (
-          aiReqs.length &&
-          !looksLumpedRequirements(aiReqs) &&
-          aiReqs.length >= requirements.length
-        ) {
+        if (aiReqs.length > 0 && !looksLumpedRequirements(aiReqs)) {
           requirements = aiReqs.map((row, index) => ({
             ref: row.ref,
             section: row.section,

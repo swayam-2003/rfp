@@ -19,6 +19,7 @@ import {
   isMetaWorksheet,
   isPlausibleRequirementText,
 } from './spreadsheet-sheet-guards';
+import { isNonTechnicalBidWorksheet } from './technical-requirement-filter.util';
 
 export type SheetColumnMap = {
   headerRow: number;
@@ -258,6 +259,7 @@ export async function parseExcelBuffer(
     (s) =>
       s.rowCount > 2 &&
       !isMetaWorksheet(s.name) &&
+      !isNonTechnicalBidWorksheet(s.name) &&
       sheetHasComplianceMatrix(s),
   );
   const active = pickPrimarySheet(workbook);

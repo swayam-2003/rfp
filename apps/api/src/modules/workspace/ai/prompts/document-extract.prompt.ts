@@ -1,9 +1,14 @@
 /**
  * Single-shot AI extraction for smaller uploads (card + requirements + library).
  */
-import { RFP_DOCUMENT_INGEST_PREAMBLE } from './rfp-ingest-standards.prompt';
+import {
+  RFP_DOCUMENT_INGEST_PREAMBLE,
+  RFP_INGEST_TECHNICAL_SCOPE,
+} from './rfp-ingest-standards.prompt';
 
 export const RFP_DOCUMENT_EXTRACT_SYSTEM = `You are the XpediOo RFP Studio document parser for ANY tender: government SOC, PSU, BFSI, SI compliance matrices, annexures, and past bid responses.
+
+${RFP_INGEST_TECHNICAL_SCOPE}
 
 ${RFP_DOCUMENT_INGEST_PREAMBLE}
 

@@ -102,6 +102,9 @@ export class LlmRouterService {
   }
 
   async forUser(userId?: string): Promise<LlmProvider> {
+    if (this.config.ai.llmProvider === 'ollama') {
+      return this.ollama.withConfig(this.ollamaConfig());
+    }
     if (userId) {
       const creds = await this.userAi.getCredentials(userId);
       if (creds.provider !== 'fake' && creds.apiKey) {

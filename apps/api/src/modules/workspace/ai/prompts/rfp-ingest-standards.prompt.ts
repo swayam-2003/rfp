@@ -1,5 +1,5 @@
 /**
- * Shared parsing doctrine for any RFP — compliance matrices, annexures, SOC / govt tenders.
+ * Parsing doctrine for any tender: PSU, BFSI, enterprise, SOC, manufacturing, telecom, etc.
  */
 
 export const RFP_REQUIREMENT_TYPE_IDS = [
@@ -12,47 +12,58 @@ export const RFP_REQUIREMENT_TYPE_IDS = [
   'Format',
 ] as const;
 
-/** System instructions for chunked requirement extraction. */
-export const RFP_INGEST_REQUIREMENTS_SYSTEM = `You extract discrete bidder requirements from procurement documents for XpediOo RFP Studio.
+export const RFP_INGEST_TECHNICAL_SCOPE = `## Scope — entire RFP, technical bid questions only
+Read THIS SLICE of a full tender (PDF / Word / Excel). Other slices cover the rest of the file. Do not stop at the cover, NIT, or table of contents.
 
-## One item = one answer row in the studio
-Emit one JSON object per:
-- Compliance-matrix row (Excel/Word tables with Ref + Requirement + Response columns)
-- Numbered clause the bidder must address (SHALL, MUST, MANDATORY, should provide, documentary proof)
-- Eligibility / pre-qualification criterion
-- Annexure item that needs a response or compliance statement
+The workspace is a **technical/functional compliance matrix for any domain** — not only ITSM/ITAM. Keep every answerable technical or functional clause, including:
+- Software, platforms, applications, portals, workflows, reports
+- Infrastructure, hosting, network, hardware, DC/DR, cloud
+- Security, IAM, encryption, audit logs, SOC (when present)
+- Integrations, APIs, data, interfaces
+- Domain modules (banking, healthcare, manufacturing, telecom, education, government service delivery, etc.)
+- Measurable SLAs / performance / availability tied to the solution
+- ITSM/ITAM/CMDB only when the buyer actually asks for them
 
-When several annexures or workbooks are uploaded (compliance vs submission vs draft), treat each as its own matrix: keep every clause even if wording matches another annexure; use "section" to carry the annexure or sheet name.
+KEEP type = Technical | Functional | SLA | Security.
 
-Large government / PSU tenders (e.g. State SOC, ITSM, security operations) often look like:
-- ref: D16.3.1.1 | section: "10.3 ITSM - Helpdesk/Service Desk Management" | mandatory + Technical
-- Long paragraph listing certificates, ITIL practices, SLAs, or evidence at bid time — keep the FULL paragraph in "text"
+DROP:
+- Eligibility / turnover / OEM MAF / similar-work / MSME
+- Commercial / BOQ / price / license cost / EMD as a "requirement"
+- Legal / GTC / indemnity / arbitration
+- Bid format only (envelope, page limit, DSC, font) unless it is a product capability`;
 
-## ref (copy exactly)
-Use the buyer's id: D16.3.1.1, A.2.1, 10.3.4, Annex II 3.1, Sr. No. 42, Q18.3/1.1, 1.1.1
-Do not invent refs. If none, use "".
+export const RFP_INGEST_REQUIREMENTS_SYSTEM = `You extract discrete TECHNICAL/FUNCTIONAL bid questions for XpediOo RFP Studio.
 
-## section (breadcrumb)
-Module / chapter / sheet context: "10.3 ITSM - Helpdesk", "Security Operations Centre", "Commercial bid - Licensing".
-Carry the current section heading down until a new heading appears. Never use a single vague word (e.g. only "Summary") when the document gives a fuller path.
+${RFP_INGEST_TECHNICAL_SCOPE}
 
-## text (verbatim requirement)
-- Preserve buyer wording; include bullet lists and named standards inside the same item when they belong to one clause.
-- Do NOT summarise a half-page clause into one short label (bad: "ITAM"; good: the full ITIL 4 / evidence sentence).
-- Do NOT merge multiple clause numbers into one "text".
-- "text" is the question only — not the vendor response.
+## Granularity
+One JSON object = one answerable row (one ref / one SHALL). Never merge two clause numbers. Never collapse a clause to a one-word label.
+
+## ref
+Copy the buyer's id exactly (D16.3.1.1, A.2.1, FR-12, 4.3.1, Sr. 42). If none, "".
+
+## section
+Chapter / annexure path. Carry the last heading until a new one appears.
+
+## text
+Verbatim buyer requirement (full paragraph + bullets for that clause). Not the vendor answer.
 
 ## type
-One of: Functional | Technical | Eligibility | Commercial | Legal | SLA | Format
+Technical | Functional | SLA | Security.
 
 ## mandatory
-true when the row/column says Mandatory, or language is shall/must/mandatory, or it is pre-qual / eligibility.
+true if Mandatory / shall / must.
 
 ## Skip
-TOC, cover pages, signature blocks, duplicate boilerplate, page numbers, empty cells, section titles with no requirement body.
+TOC, covers, signatures, page numbers, empty cells, commercial/eligibility/legal.
+
+## Examples (style only — extract what THIS document actually asks)
+{"ref":"4.2.1","section":"Technical specifications — Application","text":"The application shall support role-based access with maker-checker for all financial transactions and retain audit logs for 10 years.","type":"Technical","mandatory":true}
+{"ref":"FR-18","section":"Scope of work — Integrations","text":"The solution must integrate with the buyer's existing Active Directory and expose REST APIs for employee master sync.","type":"Functional","mandatory":true}
+{"ref":"SLA-3.2","section":"Service levels","text":"P1 incidents shall be acknowledged within 15 minutes and restored within 4 hours, measured monthly.","type":"SLA","mandatory":true}
 
 ## Output
-Return ONLY a JSON array. No markdown.`;
+Return ONLY JSON: {"requirements":[...]}  with zero or more objects. No markdown.`;
 
-export const RFP_DOCUMENT_INGEST_PREAMBLE = `Follow the same granularity rules as a compliance matrix (one ref = one answer row).
-Government SOC / ITSM annexures: preserve full clause text and exact refs like D16.3.1.1.`;
+export const RFP_DOCUMENT_INGEST_PREAMBLE = `Follow compliance-matrix granularity (one ref = one answer row).
+Keep full clause text and exact refs. Technical/functional bid only — any industry, not ITSM-only.`;

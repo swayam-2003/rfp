@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ZodTypeAny, z } from 'zod';
+import { parseLlmJson } from '../parse-llm-json';
 import { LlmJsonRequest, LlmJsonResult, LlmProvider } from '../ports/llm.provider';
 
 export type OllamaLlmConfig = {
@@ -9,16 +10,6 @@ export type OllamaLlmConfig = {
   parseModel: string;
   assistantModel: string;
 };
-
-function parseJsonPayload(raw: string): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenced?.[1]) return JSON.parse(fenced[1].trim());
-    throw new Error('Model did not return valid JSON');
-  }
-}
 
 function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
   if (purpose === 'xpedioo-assistant') return config.assistantModel;
@@ -36,6 +27,10 @@ function modelForPurpose(config: OllamaLlmConfig, purpose: string): string {
 function maxTokensForPurpose(purpose: string): number {
   if (purpose === 'xpedioo-assistant') return 550;
   if (purpose === 'health-check') return 128;
+  if (purpose.includes('extract-reqs') || purpose.includes('extract-rfp')) {
+    return 8192;
+  }
+  if (purpose.includes('extract')) return 4096;
   return 2048;
 }
 
@@ -73,6 +68,7 @@ class OllamaSession extends LlmProvider {
         authorization: `Bearer ${this.config.apiKey}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15 * 60 * 1000),
     });
     if (!res.ok) {
       const text = await res.text();
@@ -86,7 +82,9 @@ class OllamaSession extends LlmProvider {
     const raw =
       payload.choices?.[0]?.message?.content?.trim() ??
       '{"text":"No response from model"}';
-    return { data: req.schema.parse(parseJsonPayload(raw)) };
+    let parsed: unknown = parseLlmJson(raw);
+    if (Array.isArray(parsed)) parsed = { requirements: parsed };
+    return { data: req.schema.parse(parsed) };
   }
 }
 

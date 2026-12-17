@@ -35,6 +35,16 @@ import {
 } from '@/features/rfp-workspace/components/answer-workspace-ui'
 import type { KnowledgeSourceUsed } from '@/lib/workspace/rfp-types'
 import type { WorkspaceRequirement } from '@/lib/workspace/rfp-types'
+import {
+  canBulkApprove,
+  findNextUnapprovedId,
+} from '@/features/rfp-workspace/lib/approve-requirements.util'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
 const COMPLIANCE_OPTIONS = [
@@ -61,9 +71,13 @@ export function AnswerPanel({
   onUpdated,
 }: AnswerPanelProps) {
   const { setSelectedRequirementId } = useAssistant()
+  const { getAccessToken } = useAuth()
+  const { can } = useStudioSession()
   const sorted = [...requirements].sort((a, b) => (a.n ?? 0) - (b.n ?? 0))
   const [selectedId, setSelectedId] = useState(sorted[0]?.id ?? '')
   const [query, setQuery] = useState('')
+  const [approveAllOpen, setApproveAllOpen] = useState(false)
+  const [approveAllBusy, setApproveAllBusy] = useState(false)
   const selected = sorted.find((r) => r.id === selectedId) ?? sorted[0]
 
   useEffect(() => {
@@ -79,6 +93,48 @@ export function AnswerPanel({
   }, [focusRequirementId, sorted])
 
   const approved = sorted.filter((r) => r.status === 'approved').length
+  const bulkApproveTargets = sorted.filter(canBulkApprove)
+
+  async function runApproveAll() {
+    if (!bulkApproveTargets.length) {
+      toast.info('Nothing to approve — fill answers or leave Needs input as-is')
+      return
+    }
+    setApproveAllBusy(true)
+    let done = 0
+    try {
+      for (const req of bulkApproveTargets) {
+        await patchRequirement(
+          rfpId,
+          req.id,
+          {
+            answer: req.answer ?? '',
+            compliance: req.compliance ?? 'Fully Compliant',
+            status: 'approved',
+          },
+          getAccessToken(),
+        )
+        done += 1
+      }
+      toast.success(`Approved ${done} answer${done === 1 ? '' : 's'} (skipped Needs input)`)
+      setApproveAllOpen(false)
+      onUpdated()
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Stopped after ${done} approvals`,
+      )
+      if (done > 0) onUpdated()
+    } finally {
+      setApproveAllBusy(false)
+    }
+  }
+
+  function advanceAfterApprove(currentId: string) {
+    const nextId = findNextUnapprovedId(sorted, currentId)
+    if (nextId) setSelectedId(nextId)
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -109,13 +165,57 @@ export function AnswerPanel({
             />
           </div>
         </div>
-        <Input
-          placeholder="Search questions…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="max-w-xs"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {can('answer.approve') ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!bulkApproveTargets.length || approveAllBusy}
+              onClick={() => setApproveAllOpen(true)}
+            >
+              Approve all ({bulkApproveTargets.length})
+            </Button>
+          ) : null}
+          <Input
+            placeholder="Search questions…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="max-w-xs"
+          />
+        </div>
       </div>
+
+      <Dialog open={approveAllOpen} onOpenChange={setApproveAllOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve {bulkApproveTargets.length} answers?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            AI-generated and edited answers can be inaccurate. You are responsible for
+            reviewing each response before submission. Items marked{' '}
+            <span className="font-medium text-foreground">Needs input</span> or without an
+            answer will not be approved.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={approveAllBusy}
+              onClick={() => setApproveAllOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={approveAllBusy}
+              onClick={() => void runApproveAll()}
+            >
+              {approveAllBusy ? 'Approving…' : 'Approve all'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <ul
@@ -165,6 +265,7 @@ export function AnswerPanel({
           rfpId={rfpId}
           requirement={selected}
           onSaved={onUpdated}
+          onApproved={() => advanceAfterApprove(selected.id)}
         />
       </div>
     </div>
@@ -188,10 +289,12 @@ function RequirementEditor({
   rfpId,
   requirement,
   onSaved,
+  onApproved,
 }: {
   rfpId: string
   requirement: WorkspaceRequirement
   onSaved: () => void
+  onApproved: () => void
 }) {
   const { getAccessToken } = useAuth()
   const { can } = useStudioSession()
@@ -245,6 +348,7 @@ function RequirementEditor({
         getAccessToken(),
       )
       toast.success(status === 'approved' ? 'Approved' : 'Draft saved')
+      if (status === 'approved') onApproved()
       onSaved()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Save failed')
